@@ -12,7 +12,8 @@ Tippen auf den Push öffnet den Artikel. Keine API-Keys, kein Konto, kostenlos.
 > interest rate 2 = **8 Punkte → Push**
 
 🚨 ab 12 Punkten (dringend) · ⚠️ ab 8 · 📰 ab 6. Dieselbe Story aus mehreren Quellen
-kommt nur einmal, und nie mehr als 3 Pushs auf einmal.
+kommt nur einmal, und nie mehr als 3 Pushs auf einmal. Läuft ein Großthema länger, kommen zwei
+Pushs sofort und weitere in wachsenden Abständen (nach 1, 2, 3 … Stunden).
 
 ## Auf dem eigenen Computer
 
@@ -34,11 +35,17 @@ gespeicherte Kopie startet.
 
 1. **Settings → Secrets and variables → Actions → New repository secret:** Name `NTFY_TOPIC`,
    Wert = dein Thema. Nie direkt in den Code schreiben, sonst kann es jeder lesen.
-2. **Actions → Börsen-Alarm → Run workflow:** Das Handy bekommt eine Test-Nachricht, und im
-   Protokoll steht, welche Quellen antworten. Danach läuft der Alarm alle 5 Minuten von selbst.
+2. **Actions → Börsen-Alarm → Run workflow**, Häkchen bei *Test-Nachricht* setzen und starten.
+   Mit dem zweiten Häkchen stehen im Protokoll alle Quellen und Schlagzeilen mit Punkten.
+3. **Wecker einrichten:** GitHub soll den Alarm alle 5 Minuten selbst starten, setzt bei neuen
+   Projekten aber oft stundenlang aus (hier: kein einziger Start in 10 Stunden). Deshalb stößt
+   ein kleines Skript bei Google den Lauf von außen an:
+   - [Schlüssel erstellen](https://github.com/settings/personal-access-tokens/new), nur für dieses
+     Repository und nur mit dem Recht *Actions: Read and write*.
+   - Auf [script.google.com](https://script.google.com) ein neues Projekt anlegen, den Inhalt von
+     `wecker.gs` einfügen, dort den Schlüssel eintragen, `start` ausführen und den Zugriff erlauben.
 
 Gut zu wissen:
-- GitHub startet geplante Läufe oft ein paar Minuten später oder lässt einzelne aus.
 - Nach 60 Tagen ohne Änderung am Repository schaltet GitHub den Zeitplan ab. Unter
   **Actions → Börsen-Alarm → Enable workflow** geht er weiter.
 - Kostenlos ist das in öffentlichen Repositorys. In privaten zählt das Freikontingent, dann
@@ -52,6 +59,7 @@ Gut zu wissen:
 | `FEEDS` | Quellen mit Bonuspunkten (Meldungen der Fed zur Geldpolitik pushen immer) |
 | `STICHWORTE` | Wörter und Punkte, getrennt für englische und deutsche Quellen |
 | `MAX_PRO_LAUF = 3` | Schutz vor einer Push-Flut |
+| `THEMA_PAUSE_MIN = 60` | so lange ruht ein Großthema nach zwei Pushs, danach immer länger |
 
 Mit `--dry` am Ende zeigt das Skript nur Quellen und Top-Schlagzeilen und sendet nichts,
 ideal zum Feinjustieren. Mit `--test` schickt es nur die Test-Nachricht. `python3 -m unittest`
