@@ -1,10 +1,9 @@
 name: Börsen-Alarm
 
 on:
-  schedule:
-    # Alle 5 Minuten, öfter erlaubt GitHub nicht
-    - cron: "*/5 * * * *"
-  workflow_dispatch:  # Knopf "Run workflow" oder Anstoß von außen: prüft sofort einmal
+  # Den 5-Minuten-Takt gibt wecker.gs vor. Der Zeitplan von GitHub ("schedule") startete hier
+  # 12 Stunden lang kein einziges Mal und würde das Ganze nach 60 ruhigen Tagen abschalten.
+  workflow_dispatch:  # Anstoß vom Wecker oder Knopf "Run workflow": prüft sofort einmal
     inputs:
       test:
         description: Test-Nachricht aufs Handy schicken

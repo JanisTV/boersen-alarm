@@ -3,7 +3,7 @@
 Schickt dir eine Push-Nachricht aufs Handy, sobald eine **marktbewegende Nachricht**
 erscheint: Zinsentscheide, Inflationsdaten, Zölle, Kriege, Kursstürze, Pleiten.
 
-**So funktioniert's:** Das Skript liest jede Minute 9 kostenlose Nachrichten-Feeds
+**So funktioniert's:** Das Skript liest jede Minute (auf GitHub alle 5 Minuten) 9 kostenlose Nachrichten-Feeds
 (Fed, EZB, MarketWatch, CNBC, WSJ, BBC, tagesschau), gibt jeder Schlagzeile Punkte
 für wichtige Stichwörter und schickt alles ab 6 Punkten über die App **ntfy** aufs Handy.
 Tippen auf den Push öffnet den Artikel. Keine API-Keys, kein Konto, kostenlos.
@@ -37,9 +37,9 @@ gespeicherte Kopie startet.
    Wert = dein Thema. Nie direkt in den Code schreiben, sonst kann es jeder lesen.
 2. **Actions → Börsen-Alarm → Run workflow**, Häkchen bei *Test-Nachricht* setzen und starten.
    Mit dem zweiten Häkchen stehen im Protokoll alle Quellen und Schlagzeilen mit Punkten.
-3. **Wecker einrichten:** GitHub soll den Alarm alle 5 Minuten selbst starten, setzt bei neuen
-   Projekten aber oft stundenlang aus (hier: kein einziger Start in 10 Stunden). Deshalb stößt
-   ein kleines Skript bei Google den Lauf von außen an:
+3. **Wecker einrichten:** Ein kleines, kostenloses Skript bei Google startet den Alarm alle
+   5 Minuten. Der eingebaute Zeitplan von GitHub taugt dafür nicht: Hier startete er 12 Stunden
+   lang kein einziges Mal.
    - [Schlüssel erstellen](https://github.com/settings/personal-access-tokens/new), nur für dieses
      Repository und nur mit dem Recht *Actions: Read and write*.
      GitHub stellt neue Rechte zuerst auf *Read-only*, dann meldet der Wecker Fehler 403.
@@ -49,10 +49,12 @@ gespeicherte Kopie startet.
      `wecker.gs` einfügen, dort den Schlüssel eintragen, `start` ausführen und den Zugriff erlauben.
 
 Gut zu wissen:
-- Nach 60 Tagen ohne Änderung am Repository schaltet GitHub den Zeitplan ab. Unter
-  **Actions → Börsen-Alarm → Enable workflow** geht er weiter.
-- Kostenlos ist das in öffentlichen Repositorys. In privaten zählt das Freikontingent, dann
-  in `.github/workflows/boersen-alarm.yml` seltener prüfen, z. B. `*/30 * * * *`.
+- Klappt ein Start nicht, schickt Google eine E-Mail. Einzelne Aussetzer sind harmlos, der nächste
+  Start holt alles nach, was höchstens 90 Minuten alt ist.
+- Ist der Schlüssel abgelaufen, meldet der Wecker Fehler 401. Dann einen neuen erstellen, im
+  Google-Skript eintragen und speichern.
+- Kostenlos ist das in öffentlichen Repositorys. In privaten zählt das Freikontingent, dann in
+  `wecker.gs` seltener wecken, z. B. `everyMinutes(30)`, und `start` noch einmal ausführen.
 
 ## Anpassen (oben in `boersen_alarm.py`)
 
