@@ -191,6 +191,8 @@ WICHTIG_DE = [
     "Dax verliert mehr als 1.000 Punkte",
     "Kurse an den Börsen stürzen weltweit ab",
     "Trump feuert Fed-Gouverneurin Cook",
+    "US-Militär hat Ziele in Kuba angegriffen - Militärische Anlagen getroffen",
+    "US-Militär greift Ziele in Havanna auf Kuba an",
 ]
 UNWICHTIG_DE = [
     "Wie Sie Ihre Steuererklärung richtig machen",
@@ -212,6 +214,11 @@ UNWICHTIG_DE = [
     "DAX knackt erstmals 25.000 Punkte",
     "DAX schließt bei 24.500 Punkten",
     "Goldpreis auf Rekordhoch",
+    "Gescheiterte Invasion der kubanischen Schweinebucht vor mehr als 65 Jahren",
+    "Was der US-Angriff auf Kuba für die Finanzmärkte bedeutet",
+    "Zur Lage in Kuba nach US-Angriff auf Ziele in Havanna",
+    "Anja Kohl, HR, zur Reaktion der Finanzmärkte auf die US-Angriff in Kuba",
+    "Iris Sayram, ARD Berlin, zur Reaktionen in Berlin auf den US-Angriff auf Kuba",
 ]
 
 
@@ -249,6 +256,12 @@ class Bewertung(unittest.TestCase):
 
     def test_prioritaet(self):
         self.assertEqual([na.prioritaet(p) for p in (6, 8, 12)], [3, 4, 5])
+
+    def test_themen(self):
+        self.assertEqual(na.themen("Trump verkündet Waffenruhe zwischen Israel und Iran"), {"Nahost", "Iran"})
+        self.assertEqual(na.themen("Fed raises rates"), {"Fed"})
+        self.assertEqual(na.themen("Federal judge blocks merger"), set())
+        self.assertEqual(na.themen("Dow drops 1,000 points as AI fears hit tech"), set())
 
 
 RSS = """<?xml version="1.0" encoding="UTF-8"?>
@@ -414,6 +427,35 @@ class EndeZuEnde(unittest.TestCase):
         Server.push_kaputt = False
         n, _ = self.lauf()
         self.assertEqual(n, 3)
+
+    def test_grossthema_wird_gebuendelt(self):
+        def feed(*titel):
+            Server.feeds = {"/a.xml": RSS.format("".join(
+                rss_item(t, 1, "https://a.test/" + str(abs(hash(t)))) for t in titel)), "/b.xml": RSS.format(""),
+                "/d.xml": RSS.format("")}
+            Server.pushs.clear()
+            self.lauf()
+            return [p["title"] for p in Server.pushs]
+
+        def zeit_vergeht(minuten):
+            z = na.zustand_laden()
+            z["gepusht"] = [[zeit - minuten * 60, titel] for zeit, titel in z["gepusht"]]
+            na.zustand_speichern(z)
+
+        angriff, oel = "Trump’s Military Attack on Cuba", "Oil Rises After U.S. Strike on Cuba"
+        dollar, zins = "Stocks Slip, Dollar Strengthens After U.S. Strikes Cuba", "Bank of Japan raises rates by surprise"
+        # Zwei Pushs zu Kuba, der dritte wartet, ein anderes Thema kommt trotzdem durch
+        self.assertEqual(feed(angriff, oel, dollar, zins), [dollar, angriff, zins])
+        heimat = "Trump says Cuba posed ‘direct threat to our homeland’ after U.S. attacks island"
+        self.assertEqual(feed(heimat), [])  # noch keine Stunde vergangen
+        schlimmer = "Dow plunges 1,500 points after U.S. strikes Cuba, Russia declares war"
+        self.assertEqual(feed(schlimmer), [schlimmer])  # viel wichtiger: sofort
+        zeit_vergeht(61)
+        truppen = "U.S. launches second wave of strikes on Cuba"
+        self.assertEqual(feed(truppen), [])  # nach drei Pushs sind es zwei Stunden
+        zeit_vergeht(60)
+        marine = "U.S. forces capture Cuban port after strikes on Havana"
+        self.assertEqual(feed(marine), [marine])
 
     def test_uebersicht(self):
         alt = rss_item("Stocks edge higher", 700 * 1440, "https://b.test/uralt")

@@ -40,6 +40,17 @@ MAX_PRO_LAUF = 3    # höchstens so viele Pushs auf einmal, der Rest kommt beim 
 MAX_ALTER_MIN = 90  # ältere Meldungen werden ignoriert
 INTERVALL_SEK = 60  # Dauerbetrieb: Pause zwischen zwei Prüfungen
 
+# Läuft ein Großthema länger, kommt es gebündelt: zwei Pushs sofort, danach frühestens nach
+# 60 Minuten, dann nach 120, 180 … Deutlich Wichtigeres (+3 Punkte) kommt trotzdem sofort.
+THEMA_PAUSE_MIN = 60
+THEMEN = {  # Wortanfänge, | heißt oder
+    "Kuba": "cuba|kuba|havan", "Iran": "iran|hormu|tehran|teheran",
+    "Nahost": "israel|gaza|hamas|hezbollah|hisbollah|leban|liban|houthi|huthi",
+    "Ukraine": "ukrain|russia|russisch|russland|kyiv|kiew|putin|zelensk|selensk",
+    "China": "china|chines|taiwan|beijing|peking", "Zölle": "tariff|zoll|zöll|strafz",
+    "Fed": "fed\\b|fomc|federal reserve|warsh|us-notenbank", "EZB": "ecb\\b|ezb\\b|lagarde",
+}
+
 # Quelle, Feed-Adresse, Bonuspunkte, Sprache der Stichwörter
 FEEDS = [
     ("Fed", "https://www.federalreserve.gov/feeds/press_monetary.xml", 6, "en"),  # nur Geldpolitik: immer Push
@@ -81,7 +92,8 @@ STICHWORTE = {
         "hormuz": 3, "us strikes": 3, "us launches": 3, "us attacks": 3, "us bombs": 4, "us forces": 3,
         "captur*": 2, "strike*iran*": 3, "attack*iran*": 3, "bomb*iran*": 4, "target*iran*": 4,
         "iran strikes": 3, "iran attacks": 3, "iran launches": 3, "strike*cuba*": 3,
-        "attack*cuba*": 3, "attack*taiwan*": 3, "close*hormuz": 3, "block*hormuz": 3, "reopen*hormuz": 3, "hormuz*reopen*": 3,
+        "attack*cuba*": 3, "attack*taiwan*": 3, "close*hormuz": 3, "block*hormuz": 3,
+        "reopen*hormuz": 3, "hormuz*reopen*": 3,
         "ceasefire": 3, "agree*ceasefire": 3, "announce*ceasefire": 3, "ceasefire agreed": 3,
         "peace deal": 3, "agree*peace deal": 3, "sign*peace deal": 3,
         # Politik & Handel
@@ -110,7 +122,8 @@ STICHWORTE = {
         # Ratgeber, Vorschau, Meinung
         "how to": -3, "what to": -3, "what you": -3, "what it means": -3, "here's": -2, "here are": -2,
         "explained": -2, "your": -3, "why": -2, "potential": -1, "week ahead": -3, "preview": -3,
-        "opinion": -3, "daily open": -3, "cramer": -3, "*?": -3,
+        "opinion": -3, "daily open": -3, "cramer": -3, "years ago": -4,
+        "anniversary": -4, "*?": -3,
     },
     "de": {
         # Notenbanken & Zinsen
@@ -128,7 +141,8 @@ STICHWORTE = {
         "eskal*": 3, "nato": 2, "iran": 2, "israel": 1, "taiwan": 2, "kuba": 2, "venezuela": 1,
         "china": 1, "hormus": 3, "usa greifen": 4, "us-angriff*": 2, "us-militär*": 2,
         "greif*iran*": 4, "greif*kuba*": 4, "greif*taiwan*": 4, "iran greift": 3, "bombardier*": 2,
-        "usa bombardier*": 3, "angriff*iran*": 3, "angriff*kuba*": 3, "militäreinsatz*": 2,
+        "usa bombardier*": 3, "angriff*iran*": 3, "angriff*kuba*": 3, "angegriffen": 2,
+        "iran*angegriffen": 3, "kuba*angegriffen": 3, "militäreinsatz*": 2,
         "militäroperation*": 3, "start*militär*": 3, "sperr*hormus": 3, "blockade*hormus": 3,
         "blockier*hormus": 3, "öffn*hormus": 3, "hormus*offen": 3,
         "waffenruhe": 3, "waffenstillstand": 3, "einig*waffen*": 3, "verkünde*waffen*": 3,
@@ -152,8 +166,9 @@ STICHWORTE = {
         # Eil-Signale
         "eilmeldung": 3, "überraschend*": 2, "historisch*": 2, "beispiellos*": 2, "notfall*": 2,
         # Ratgeber, Vorschau, Meinung
-        "faq": -3, "was sie": -3, "wie sie": -3, "was*bedeutet": -3, "kommentar": -3, "analyse": -2,
-        "podcast": -3, "*rückblick*": -3, "*?": -3,
+        "faq": -3, "was sie": -3, "wie sie": -3, "was*bedeutet": -4, "kommentar": -3, "analyse": -2,
+        "podcast": -3, "*rückblick*": -3, "vor*jahren": -4, "zur lage": -3, "*expert*": -3, "*?": -3,
+        "*, zu *": -4, "*, zur *": -4, "*, zum *": -4,  # Videos: "Anja Kohl, HR, zur Reaktion …"
     },
 }
 
@@ -325,6 +340,25 @@ def aehnlich(a, b):
     return gemeinsam >= 3 and gemeinsam >= 0.6 * min(len(wa), len(wb))
 
 
+THEMEN_MUSTER = {name: re.compile(rf"(?<!\w)(?:{anfaenge})", re.IGNORECASE) for name, anfaenge in THEMEN.items()}
+
+
+def themen(titel):
+    return {name for name, muster in THEMEN_MUSTER.items() if muster.search(titel)}
+
+
+def pausiert(m, gepusht, jetzt):
+    """Gab es zu allen Großthemen dieser Meldung gerade erst genug Pushs?"""
+    meine = themen(m["titel"])
+    for thema in meine:
+        frueher = [(zeit, titel) for zeit, titel in gepusht if thema in themen(titel)]
+        if len(frueher) < 2 or jetzt - frueher[-1][0] >= (len(frueher) - 1) * THEMA_PAUSE_MIN * 60:
+            return False
+        if m["punkte"] >= 3 + max(bewerten(titel, sprache)[0] for _, titel in frueher for sprache in STICHWORTE):
+            return False  # deutlich wichtiger als alles bisher
+    return bool(meine)
+
+
 # ─── Push über ntfy ───
 
 def prioritaet(punkte):
@@ -404,10 +438,13 @@ def pruefen(zustand, ergebnis=None):
         if m["punkte"] >= SCHWELLE:
             kandidaten.append(m)
 
-    gesendet = 0
+    gesendet = gebuendelt = 0
     for m in sorted(kandidaten, key=lambda m: -m["punkte"]):
-        if any(aehnlich(m["titel"], titel) for _, titel in gepusht):
+        if any(aehnlich(m["titel"], titel) for zeit, titel in gepusht if jetzt - zeit < 3 * 3600):
             continue  # dieselbe Story kam schon aus einer anderen Quelle
+        if pausiert(m, gepusht, jetzt):
+            gebuendelt += 1
+            continue
         if gesendet >= MAX_PRO_LAUF:
             del gesehen[m["id"]]  # nicht verlieren: beim nächsten Lauf
             continue
@@ -422,9 +459,10 @@ def pruefen(zustand, ergebnis=None):
         log(f"PUSH {m['punkte']:g} Pkt. · {m['quelle']}: {m['titel']}")
 
     zustand["gesehen"] = {k: v for k, v in gesehen.items() if jetzt - v < 3 * 86400}
-    zustand["gepusht"] = [p for p in gepusht if jetzt - p[0] < 3 * 3600]
+    zustand["gepusht"] = [p for p in gepusht if jetzt - p[0] < 86400]
     ok = sum(not fehler for _, _, fehler in ergebnis)
-    log(f"{len(meldungen)} Meldungen aus {ok}/{len(ergebnis)} Quellen geprüft, {gesendet} Push")
+    log(f"{len(meldungen)} Meldungen aus {ok}/{len(ergebnis)} Quellen geprüft, {gesendet} Push"
+        + (f", {gebuendelt} weitere zu laufenden Themen zurückgehalten" if gebuendelt else ""))
     return gesendet
 
 
@@ -462,12 +500,13 @@ def main():
         pass
     ap = argparse.ArgumentParser(description="Börsen-Alarm: Push aufs Handy bei marktbewegenden Nachrichten")
     ap.add_argument("--once", action="store_true", help="einmal prüfen und beenden (Cron, GitHub Actions)")
-    ap.add_argument("--dry", action="store_true", help="nur anzeigen, nichts senden, nichts merken")
+    ap.add_argument("--dry", nargs="?", type=int, const=25, metavar="ANZAHL",
+                    help="nur anzeigen (so viele Schlagzeilen, sonst 25), nichts senden, nichts merken")
     ap.add_argument("--test", action="store_true", help="Test-Nachricht aufs Handy schicken")
     args = ap.parse_args()
 
     if args.dry:
-        return uebersicht(alle_meldungen(), 25)
+        return uebersicht(alle_meldungen(), args.dry)
     if not NTFY_TOPIC:
         sys.exit("Oben im Skript fehlt dein Thema bei NTFY_TOPIC. "
                  f"Vorschlag für einen geheimen Namen: boerse-{secrets.token_hex(5)}")

@@ -4,7 +4,14 @@ on:
   schedule:
     # Alle 5 Minuten, öfter erlaubt GitHub nicht
     - cron: "*/5 * * * *"
-  workflow_dispatch:  # Knopf "Run workflow": zeigt zusätzlich die Quellen und schickt eine Test-Nachricht
+  workflow_dispatch:  # Knopf "Run workflow" oder Anstoß von außen: prüft sofort einmal
+    inputs:
+      test:
+        description: Test-Nachricht aufs Handy schicken
+        type: boolean
+      uebersicht:
+        description: Quellen und Schlagzeilen im Protokoll zeigen
+        type: boolean
 
 permissions:
   contents: read
@@ -27,12 +34,12 @@ jobs:
         if: env.NTFY_TOPIC == ''
         run: echo "::warning::Das Secret NTFY_TOPIC fehlt noch (Settings, Secrets and variables, Actions)."
 
-      - name: Quellen anzeigen (bei "Run workflow" und solange das Thema fehlt)
-        if: github.event_name == 'workflow_dispatch' || env.NTFY_TOPIC == ''
-        run: python3 boersen_alarm.py --dry
+      - name: Quellen und Schlagzeilen zeigen (falls angehakt oder das Thema fehlt)
+        if: inputs.uebersicht || env.NTFY_TOPIC == ''
+        run: python3 boersen_alarm.py --dry 100
 
-      - name: Test-Nachricht schicken (bei "Run workflow")
-        if: github.event_name == 'workflow_dispatch' && env.NTFY_TOPIC != ''
+      - name: Test-Nachricht schicken (falls angehakt)
+        if: inputs.test && env.NTFY_TOPIC != ''
         run: python3 boersen_alarm.py --test
 
       - name: Gedächtnis laden (welche Meldungen schon da waren)
