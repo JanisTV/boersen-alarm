@@ -2,8 +2,8 @@ name: Börsen-Alarm
 
 on:
   schedule:
-    # Alle 5 Minuten, aber nicht genau zur vollen Stunde: Da ist bei GitHub am meisten los.
-    - cron: "3-58/5 * * * *"
+    # Alle 5 Minuten, öfter erlaubt GitHub nicht
+    - cron: "*/5 * * * *"
   workflow_dispatch:  # Knopf "Run workflow": zeigt zusätzlich die Quellen und schickt eine Test-Nachricht
 
 permissions:
