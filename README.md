@@ -42,6 +42,9 @@ gespeicherte Kopie startet.
    ein kleines Skript bei Google den Lauf von außen an:
    - [Schlüssel erstellen](https://github.com/settings/personal-access-tokens/new), nur für dieses
      Repository und nur mit dem Recht *Actions: Read and write*.
+     GitHub stellt neue Rechte zuerst auf *Read-only*, dann meldet der Wecker Fehler 403.
+     Ändern geht auch später: [Schlüssel öffnen](https://github.com/settings/personal-access-tokens),
+     *Edit*, *Actions* auf *Read and write*, *Update*. Der Schlüssel bleibt derselbe.
    - Auf [script.google.com](https://script.google.com) ein neues Projekt anlegen, den Inhalt von
      `wecker.gs` einfügen, dort den Schlüssel eintragen, `start` ausführen und den Zugriff erlauben.
 
