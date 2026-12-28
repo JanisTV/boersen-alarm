@@ -44,7 +44,7 @@ INTERVALL_SEK = 60  # Dauerbetrieb: Pause zwischen zwei Prüfungen
 FEEDS = [
     ("Fed", "https://www.federalreserve.gov/feeds/press_monetary.xml", 6, "en"),  # nur Geldpolitik: immer Push
     ("EZB", "https://www.ecb.europa.eu/rss/press.html", 0, "en"),  # auch Reden und Interviews, daher ohne Bonus
-    ("MarketWatch", "https://feeds.marketwatch.com/marketwatch/bulletins", 2, "en"),  # Eilmeldungen
+    ("MarketWatch", "https://feeds.marketwatch.com/marketwatch/bulletins", 0, "en"),
     ("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html", 0, "en"),
     ("WSJ", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", 0, "en"),
     ("BBC Welt", "https://feeds.bbci.co.uk/news/world/rss.xml", 0, "en"),
@@ -54,75 +54,106 @@ FEEDS = [
 ]
 
 # Stichwörter → Punkte, nur die Überschrift zählt. Groß/klein egal, ganze Wörter.
-# * = beliebige Endung (tariff* → tariffs) oder beliebiger Anfang (*zölle → Strafzölle).
-# Eine Prozentzahl ab 10 % in der Überschrift gibt +2.
+# * = beliebige Endung (tariff* → tariffs), beliebiger Anfang (*zölle → Strafzölle) oder
+# beliebiger Text dazwischen (strike*iran* → strikes on Iran). Minuspunkte bremsen Ratgeber
+# und Vorschauen. Eine Prozentzahl ab 10 % gibt +2, ab 1.000 Punkten Kursbewegung +4.
 STICHWORTE = {
     "en": {
         # Notenbanken & Zinsen
-        "fed": 2, "federal reserve": 2, "fomc": 4, "powell": 2, "ecb": 2, "lagarde": 2,
+        "fed": 2, "federal reserve": 2, "fomc": 4, "warsh": 2, "powell": 2, "ecb": 2, "lagarde": 2,
         "bank of japan": 2, "bank of england": 2, "central bank*": 2, "monetary policy": 3,
-        "monetary policy decisions": 5, "monetary policy statement": 3,  # so heißen EZB-Entscheid und -Pressekonferenz
+        "monetary policy decisions": 5, "monetary policy statement": 3,  # EZB-Entscheid, EZB-Pressekonferenz
         "rate cut*": 4, "rate hike*": 4, "cuts rates": 4, "cuts interest rates": 4,
-        "raises rates": 4, "raises interest rates": 4, "hikes rates": 4, "cut rates": 3,
-        "raise rates": 3, "holds rates": 3, "rates unchanged": 3, "rates steady": 3,
-        "interest rate*": 2, "basis point*": 2, "emergency": 3,
+        "raises rates": 4, "raises interest rates": 4, "hikes rates": 4, "lifts rates": 4,
+        "cut rates": 3, "raise rates": 3, "holds rates": 3, "rates unchanged": 3, "rates steady": 3,
+        "interest rate*": 2, "basis point*": 2, "emergency": 3, "health emergency": 3,
         # Konjunkturdaten
-        "inflation": 2, "cpi": 4, "consumer price*": 4, "jobs report": 4, "payroll*": 4,
-        "unemployment": 2, "gdp": 2, "recession": 3,
+        "inflation": 2, "us inflation": 4, "inflation gauge": 2, "cpi": 4, "consumer price*": 6,
+        "jobs report": 4, "payrolls": 6, "us*,000 jobs": 6, "unemployment": 2, "gdp": 2, "us gdp": 4,
+        "us economy shr*nk*": 6, "recession": 3, "than expected": 2,
         # Krieg, Terror, Katastrophen
         "war": 3, "declares war": 6, "invasion": 6, "invade*": 6, "missile*": 3,
-        "airstrike*": 3, "strike*": 2, "attack*": 2, "terror*": 3, "nuclear": 3, "coup": 5,
-        "martial law": 6, "ceasefire": 3, "assassinat*": 4, "pandemic": 3, "earthquake": 2,
-        "explosion*": 2, "nato": 2, "article 5": 4, "iran": 2, "israel": 1, "taiwan": 2,
-        "hormuz": 3, "china": 1,
+        "airstrike*": 3, "strike*": 2, "attack*": 2, "surprise attack*": 3, "terror*": 3,
+        "nuclear": 3, "nuclear test*": 3, "coup": 5, "martial law": 6, "assassinat*": 4,
+        "combat operation*": 3, "military operation*": 3, "blockade*": 3, "pandemic": 3,
+        "earthquake": 3, "tsunami*": 3, "explosion*": 2, "explosions heard": 4, "nato": 2,
+        "article 5": 4, "iran": 2, "israel": 1, "taiwan": 2, "cuba*": 1, "venezuela": 1, "china": 1,
+        "hormuz": 3, "us strikes": 3, "us launches": 3, "us attacks": 3, "us bombs": 4, "us forces": 3,
+        "captur*": 2, "strike*iran*": 3, "attack*iran*": 3, "bomb*iran*": 4, "target*iran*": 4,
+        "iran strikes": 3, "iran attacks": 3, "iran launches": 3, "strike*cuba*": 3,
+        "attack*cuba*": 3, "attack*taiwan*": 3, "close*hormuz": 3, "block*hormuz": 3, "reopen*hormuz": 3, "hormuz*reopen*": 3,
+        "ceasefire": 3, "agree*ceasefire": 3, "announce*ceasefire": 3, "ceasefire agreed": 3,
+        "peace deal": 3, "agree*peace deal": 3, "sign*peace deal": 3,
         # Politik & Handel
         "tariff*": 4, "trade war": 4, "sanction*": 3, "embargo*": 3, "export ban*": 3,
-        "trump": 2, "shutdown": 2, "debt ceiling": 3, "default*": 2, "impeach*": 3,
+        "trade deal": 3, "us*trade deal": 3, "trade truce": 4, "chip export*": 3, "us bans": 3,
+        "trump": 2, "trump fires": 3, "trump shot": 4, "trump injured": 4, "trump hospitali*": 4,
+        "trump dies": 6, "resign*": 2, "impeach*": 3, "shutdown": 2, "debt ceiling": 3, "default*": 2,
+        "us default*": 4,
         # Rohstoffe
-        "opec*": 3, "oil": 1, "oil price*": 1, "crude": 2, "gold": 1,
+        "opec*": 3, "oil": 1, "oil price*": 1, "crude": 2, "gold": 1, "output cut*": 2,
+        "output hike*": 2, "oil facilit*": 3, "above $100": 3, "$100 a barrel": 4,
         # Kursstürze, Pleiten, Rekorde
         "crash*": 4, "plunge*": 4, "plummet*": 4, "tumble*": 3, "slump*": 2, "sink*": 1,
         "selloff": 3, "sell-off": 3, "rout": 3, "panic": 3, "circuit breaker*": 6,
-        "trading halt*": 3, "worst day": 3, "bank run": 6, "bank failure*": 4, "collapse*": 3,
-        "bankrupt*": 3, "chapter 11": 3, "bailout": 3,
+        "trading halt*": 4, "worst day": 4, "worst session": 4, "worst week": 3, "bear market": 4,
+        "into correction": 4, "correction territory": 4, "bank run": 6, "bank failure*": 4, "collapse*": 3,
+        "bankrupt*": 3, "chapter 11": 3, "bailout": 3, "financial crisis": 3, "record low": 2,
+        "credit rating": 3, "us*credit rating": 3, "triple-a": 2, "downgrad*": 2,
         "record high": 2, "all-time high": 2, "soar*": 2, "surge*": 2, "skyrocket*": 3,
         # Märkte & Schwergewichte (verstärken nur)
         "stocks": 1, "stock market": 2, "wall street": 2, "dow": 2, "s&p 500": 2, "nasdaq": 2,
-        "treasury yields": 2, "bitcoin": 1, "nvidia": 1, "apple": 1, "microsoft": 1,
-        "tesla": 1, "amazon": 1, "alphabet": 1, "meta": 1, "earnings": 1, "guidance": 1,
+        "nyse": 2, "nikkei": 2, "treasury yields": 2, "bitcoin": 1, "nvidia": 1, "apple": 1,
+        "microsoft": 1, "tesla": 1, "amazon": 1, "alphabet": 1, "meta": 1, "earnings": 1, "guidance": 1,
         # Eil-Signale
         "breaking": 3, "unexpected*": 2, "surprise*": 2, "historic": 2, "unprecedented": 2,
+        # Ratgeber, Vorschau, Meinung
+        "how to": -3, "what to": -3, "what you": -3, "what it means": -3, "here's": -2, "here are": -2,
+        "explained": -2, "your": -3, "why": -2, "potential": -1, "week ahead": -3, "preview": -3,
+        "opinion": -3, "daily open": -3, "cramer": -3, "*?": -3,
     },
     "de": {
         # Notenbanken & Zinsen
-        "ezb": 2, "fed": 2, "*notenbank*": 2, "*zentralbank*": 2, "lagarde": 2, "powell": 2,
-        "leitzins*": 4, "*zinssenkung*": 4, "*zinserhöhung*": 4, "zinsentscheid*": 4,
+        "ezb": 2, "fed": 2, "*notenbank*": 2, "*zentralbank*": 2, "lagarde": 2, "warsh": 2,
+        "powell": 2, "leitzins*": 4, "*zinssenkung*": 4, "*zinserhöhung*": 4, "zinsentscheid*": 4,
         "*zinswende*": 4, "senkt die zinsen": 4, "senkt zinsen": 4, "erhöht die zinsen": 4,
-        "erhöht zinsen": 4, "zinsen": 1, "geldpolitik": 2,
+        "erhöht zinsen": 4, "hebt*zinsen*an": 4, "zinsschritt*": 4, "zinsen": 1, "geldpolitik": 2,
         # Konjunkturdaten
-        "inflation*": 2, "verbraucherpreis*": 3, "arbeitslos*": 2, "bip": 2,
-        "wirtschaftsleistung": 2, "rezession": 3,
+        "inflation*": 2, "us-inflation*": 4, "us-arbeitsmarkt*": 4, "verbraucherpreis*": 3,
+        "arbeitslos*": 2, "bip": 2, "wirtschaftsleistung": 2, "rezession": 3,
         # Krieg, Terror, Katastrophen
         "*krieg*": 3, "invasion": 6, "einmarsch": 6, "rakete*": 3, "*angriff*": 2,
         "luftangriff*": 2, "anschlag": 3, "anschläge": 3, "terror*": 3, "atom*": 3,
-        "putsch*": 4, "kriegsrecht": 5, "waffenruhe": 3, "waffenstillstand": 3,
-        "attentat*": 4, "pandemie": 3, "erdbeben": 2, "eskal*": 3, "nato": 2,
-        "iran": 2, "israel": 1, "taiwan": 2, "hormus": 3, "china": 1,
+        "putsch*": 4, "kriegsrecht": 5, "attentat*": 4, "pandemie": 3, "erdbeben": 3, "tsunami*": 3,
+        "eskal*": 3, "nato": 2, "iran": 2, "israel": 1, "taiwan": 2, "kuba": 2, "venezuela": 1,
+        "china": 1, "hormus": 3, "usa greifen": 4, "us-angriff*": 2, "us-militär*": 2,
+        "greif*iran*": 4, "greif*kuba*": 4, "greif*taiwan*": 4, "iran greift": 3, "bombardier*": 2,
+        "usa bombardier*": 3, "angriff*iran*": 3, "angriff*kuba*": 3, "militäreinsatz*": 2,
+        "militäroperation*": 3, "start*militär*": 3, "sperr*hormus": 3, "blockade*hormus": 3,
+        "blockier*hormus": 3, "öffn*hormus": 3, "hormus*offen": 3,
+        "waffenruhe": 3, "waffenstillstand": 3, "einig*waffen*": 3, "verkünde*waffen*": 3,
+        "waffenruhe*vereinbart": 3, "friedensabkommen": 3, "unterzeichn*friedensabkommen": 3,
         # Politik & Handel
-        "*zölle": 4, "*zoll": 3, "trump": 2, "sanktion*": 3, "handelskrieg": 4, "embargo*": 3,
-        "exportverbot*": 3, "shutdown": 2, "staatspleite": 4, "regierungskrise": 3,
+        "*zölle": 4, "*zoll": 3, "trump*": 2, "sanktion*": 3, "handelskrieg": 4, "embargo*": 3,
+        "zollstreit": 3, "einig*zoll*": 3, "exportverbot*": 3, "feuert": 2, "entlässt": 2,
+        "shutdown": 2, "staatspleite": 4, "regierungskrise": 3,
         "misstrauensvotum": 3, "neuwahl*": 2, "rücktritt*": 2,
         # Rohstoffe
-        "opec*": 3, "*ölpreis*": 3, "*gaspreis*": 2, "*goldpreis*": 2,
+        "opec*": 3, "*ölpreis*": 3, "*gaspreis*": 2, "*goldpreis*": 2, "über 100 dollar": 3,
         # Kursstürze, Pleiten, Rekorde
-        "*crash*": 4, "*kurssturz*": 4, "*absturz*": 3, "*einbruch*": 2, "bricht ein": 3,
-        "ausverkauf": 3, "panik*": 3, "*pleite*": 3, "insolvenz*": 3, "rettungspaket*": 3,
-        "bankenkrise": 4, "*rekordhoch*": 2, "*allzeithoch*": 2,
+        "*crash*": 4, "*kurssturz*": 4, "*absturz*": 3, "*einbruch*": 2, "bricht*ein": 4,
+        "brechen*ein": 4, "stürzt*ab": 4, "stürzen*ab": 4, "freien fall": 4, "freier fall": 4,
+        "talfahrt": 4, "ausverkauf": 3, "panik*": 3, "*pleite*": 3, "insolvenz*": 3, "rettungspaket*": 3,
+        "bankenkrise": 4, "finanzkrise": 3, "kreditwürdigkeit": 4, "bonität": 4, "moody*": 2,
+        "fitch": 2, "stuft*herab": 2, "*rekordhoch*": 2, "*allzeithoch*": 2,
         # Märkte (verstärken nur)
-        "dax": 2, "dow": 2, "nasdaq": 2, "s&p 500": 2, "wall street": 2, "*börse*": 1,
+        "dax": 2, "dow": 2, "nasdaq": 2, "s&p 500": 2, "nikkei": 2, "wall street": 2, "*börse*": 2,
         "*aktie*": 1, "anleihe*": 1, "bitcoin": 1,
         # Eil-Signale
         "eilmeldung": 3, "überraschend*": 2, "historisch*": 2, "beispiellos*": 2, "notfall*": 2,
+        # Ratgeber, Vorschau, Meinung
+        "faq": -3, "was sie": -3, "wie sie": -3, "was*bedeutet": -3, "kommentar": -3, "analyse": -2,
+        "podcast": -3, "*rückblick*": -3, "*?": -3,
     },
 }
 
@@ -134,6 +165,8 @@ if sys.platform == "darwin" and os.path.exists("/etc/ssl/cert.pem"):
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 PROZENT = re.compile(r"(\d+(?:[.,]\d+)?)\s?(?:%|percent|prozent)", re.IGNORECASE)
+# Nur Bewegungen wie "1,153.18 points", keine Stände wie "25.000 Punkte"
+KURSPUNKTE = re.compile(r"(?<![\d.,])[1-4][.,]\d{3}(?:[.,]\d+)?[ -](?:points?|punkte)(?!\w)", re.IGNORECASE)
 TAG = re.compile(r"<[^>]+>")
 STOPPWOERTER = set(
     "the and for with from that this after over says said amid into than what will have been are was "
@@ -145,23 +178,29 @@ STOPPWOERTER = set(
 def _muster(wort):
     links = "" if wort.startswith("*") else r"(?<!\w)"
     rechts = "" if wort.endswith("*") else r"(?!\w)"
-    return re.compile(links + re.escape(wort.strip("*")) + rechts, re.IGNORECASE)
+    kern = ".*".join(re.escape(teil) for teil in wort.strip("*").split("*"))
+    return re.compile(links + kern + rechts, re.IGNORECASE)
 
 
-MUSTER = {sprache: [(w.strip("*"), p, _muster(w)) for w, p in liste.items()]
+MUSTER = {sprache: [(w.strip("*").replace("*", "…"), p, _muster(w)) for w, p in liste.items()]
           for sprache, liste in STICHWORTE.items()}
 
 
 def bewerten(titel, sprache, bonus=0):
     """Punkte und gefundene Stichwörter für eine Überschrift."""
+    titel = titel.replace("U.S.", "US").replace("United States", "US").replace("’", "'")
     punkte, treffer = bonus, []
     for wort, wert, muster in MUSTER[sprache]:
         if muster.search(titel):
             punkte += wert
-            treffer.append(wort)
+            if wert > 0:
+                treffer.append(wort)
     if any(float(z.replace(",", ".")) >= 10 for z in PROZENT.findall(titel)):
         punkte += 2
         treffer.append("≥10 %")
+    if KURSPUNKTE.search(titel):
+        punkte += 4
+        treffer.append("≥1.000 Punkte")
     return punkte, treffer
 
 
