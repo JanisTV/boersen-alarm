@@ -1,0 +1,55 @@
+name: Börsen-Alarm
+
+on:
+  schedule:
+    # Alle 5 Minuten, aber nicht genau zur vollen Stunde: Da ist bei GitHub am meisten los.
+    - cron: "3-58/5 * * * *"
+  workflow_dispatch:  # Knopf "Run workflow": zeigt zusätzlich die Quellen und schickt eine Test-Nachricht
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boersen-alarm
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Hinweis, falls das Thema noch fehlt
+        if: env.NTFY_TOPIC == ''
+        run: echo "::warning::Das Secret NTFY_TOPIC fehlt noch (Settings, Secrets and variables, Actions)."
+
+      - name: Quellen anzeigen (bei "Run workflow" und solange das Thema fehlt)
+        if: github.event_name == 'workflow_dispatch' || env.NTFY_TOPIC == ''
+        run: python3 boersen_alarm.py --dry
+
+      - name: Test-Nachricht schicken (bei "Run workflow")
+        if: github.event_name == 'workflow_dispatch' && env.NTFY_TOPIC != ''
+        run: python3 boersen_alarm.py --test
+
+      - name: Gedächtnis laden (welche Meldungen schon da waren)
+        uses: actions/cache/restore@v6
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: state-
+
+      - name: Nachrichten prüfen
+        id: pruefen
+        if: env.NTFY_TOPIC != ''
+        run: python3 boersen_alarm.py --once
+
+      - name: Gedächtnis speichern
+        if: steps.pruefen.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
