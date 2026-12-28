@@ -280,6 +280,10 @@ def zeit_lesen(text):
     return zeit if zeit.tzinfo else zeit.replace(tzinfo=dt.timezone.utc)
 
 
+def _kurz(text):
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
 def meldungen_lesen(xml):
     """Alle Einträge eines RSS- oder Atom-Feeds."""
     for el in ET.fromstring(xml.lstrip()).iter():
@@ -291,7 +295,8 @@ def meldungen_lesen(xml):
         link = _link(el)
         kennung = _feld(el, "guid", "id") or link or titel
         yield {
-            "id": hashlib.sha1(kennung.encode("utf-8")).hexdigest()[:16],
+            "id": _kurz(kennung),
+            "fassung": _kurz(kennung + "\n" + titel),  # neu, sobald sich die Schlagzeile ändert
             "titel": titel,
             "link": link,
             "teaser": sauber(_feld(el, "description", "summary"))[:220],
@@ -429,9 +434,9 @@ def pruefen(zustand, ergebnis=None):
 
     kandidaten = []
     for m in meldungen:
-        if m["id"] in gesehen:
-            continue
-        gesehen[m["id"]] = jetzt
+        if m["id"] in gesehen or m["fassung"] in gesehen:
+            continue  # Artikel schon gepusht oder genau diese Schlagzeile schon geprüft
+        gesehen[m["fassung"]] = jetzt
         alter = alter_min(m, jetzt)
         if (alter is None and erster_lauf) or (alter is not None and alter > MAX_ALTER_MIN):
             continue  # zu alt (oder ohne Datum beim allerersten Lauf)
@@ -446,14 +451,15 @@ def pruefen(zustand, ergebnis=None):
             gebuendelt += 1
             continue
         if gesendet >= MAX_PRO_LAUF:
-            del gesehen[m["id"]]  # nicht verlieren: beim nächsten Lauf
+            del gesehen[m["fassung"]]  # nicht verlieren: beim nächsten Lauf
             continue
         try:
             push(m, jetzt)
         except Exception as e:
             log(f"! Push fehlgeschlagen ({e}), nächster Versuch beim nächsten Lauf")
-            del gesehen[m["id"]]
+            del gesehen[m["fassung"]]
             continue
+        gesehen[m["id"]] = jetzt  # Liveblogs ändern dauernd die Schlagzeile: ein Push pro Artikel
         gepusht.append([jetzt, m["titel"]])
         gesendet += 1
         log(f"PUSH {m['punkte']:g} Pkt. · {m['quelle']}: {m['titel']}")

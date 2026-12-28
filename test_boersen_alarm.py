@@ -428,6 +428,20 @@ class EndeZuEnde(unittest.TestCase):
         n, _ = self.lauf()
         self.assertEqual(n, 3)
 
+    def test_geaenderte_schlagzeile(self):
+        def marktbericht(titel):  # tagesschau ändert die Schlagzeile, die Adresse bleibt gleich
+            Server.feeds = {"/a.xml": RSS.format(""), "/b.xml": RSS.format(""),
+                            "/d.xml": RSS.format(rss_item(titel, 1, "https://d.test/marktbericht"))}
+            Server.pushs.clear()
+            self.lauf()
+            return [p["title"] for p in Server.pushs]
+
+        ruhig, sturz = "Marktbericht: DAX kaum verändert", "Marktbericht: DAX bricht um fünf Prozent ein"
+        self.assertEqual(marktbericht(ruhig), [])
+        self.assertEqual(marktbericht(sturz), [sturz])
+        self.assertEqual(marktbericht(sturz), [])
+        self.assertEqual(marktbericht("Marktbericht: Fed senkt überraschend den Leitzins"), [])  # ein Push je Artikel
+
     def test_grossthema_wird_gebuendelt(self):
         def feed(*titel):
             Server.feeds = {"/a.xml": RSS.format("".join(
