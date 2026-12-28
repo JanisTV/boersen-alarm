@@ -61,7 +61,7 @@ STICHWORTE = {
         # Notenbanken & Zinsen
         "fed": 2, "federal reserve": 2, "fomc": 4, "powell": 2, "ecb": 2, "lagarde": 2,
         "bank of japan": 2, "bank of england": 2, "central bank*": 2, "monetary policy": 3,
-        "monetary policy decision*": 5, "monetary policy statement*": 3,
+        "monetary policy decisions": 5, "monetary policy statement": 3,  # so heißen EZB-Entscheid und -Pressekonferenz
         "rate cut*": 4, "rate hike*": 4, "cuts rates": 4, "cuts interest rates": 4,
         "raises rates": 4, "raises interest rates": 4, "hikes rates": 4, "cut rates": 3,
         "raise rates": 3, "holds rates": 3, "rates unchanged": 3, "rates steady": 3,
@@ -404,8 +404,10 @@ def uebersicht(ergebnis, anzahl):
         # Tote Feeds antworten oft weiter, liefern aber nichts Neues mehr
         status = "FEHLER" if fehler or not liste else "ALT" if alter and min(alter) > 60 * 1440 else "OK"
         print(f"{status:<7} {quelle:<22} {text}")
-    print(f"\nWichtigste Schlagzeilen gerade (Push ab {SCHWELLE} Punkten und höchstens {MAX_ALTER_MIN} Min. alt):")
-    for m in sorted((m for _, liste, _ in ergebnis for m in liste), key=lambda m: -m["punkte"])[:anzahl]:
+    print(f"\nWichtigste Schlagzeilen der letzten 24 Stunden "
+          f"(Push ab {SCHWELLE} Punkten und höchstens {MAX_ALTER_MIN} Min. alt):")
+    aktuell = [m for _, liste, _ in ergebnis for m in liste if (alter_min(m, jetzt) or 0) <= 1440]
+    for m in sorted(aktuell, key=lambda m: -m["punkte"])[:anzahl]:
         alter = alter_min(m, jetzt)
         frisch = alter is None or alter <= MAX_ALTER_MIN
         marke = "PUSH" if m["punkte"] >= SCHWELLE and frisch else ""
@@ -426,7 +428,7 @@ def main():
     args = ap.parse_args()
 
     if args.dry:
-        return uebersicht(alle_meldungen(), 15)
+        return uebersicht(alle_meldungen(), 25)
     if not NTFY_TOPIC:
         sys.exit("Oben im Skript fehlt dein Thema bei NTFY_TOPIC. "
                  f"Vorschlag für einen geheimen Namen: boerse-{secrets.token_hex(5)}")

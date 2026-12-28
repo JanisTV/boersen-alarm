@@ -36,7 +36,7 @@ WICHTIG_EN = [
     "Silicon Valley Bank collapses in biggest bank failure since 2008",
     "China launches missile attack on Taiwan",
     "Monetary policy decisions",  # so heißt der Zinsentscheid im EZB-Feed
-    "Monetary policy statement (with Q&A)",
+    "Christine Lagarde, Boris Vujčić: Monetary policy statement (with Q&A)",  # EZB-Pressekonferenz
 ]
 UNWICHTIG_EN = [
     "Apple unveils new iPhone at September event",
@@ -53,7 +53,8 @@ UNWICHTIG_EN = [
     "Ukraine war: Russia launches massive attack on energy grid",
     "Israel launches strikes on Gaza",
     "Mortgage rates fall to lowest level since 2022",
-    "Isabel Schnabel: Monetary policy in uncertain times",  # EZB-Rede
+    "Isabel Schnabel: Monetary policy in uncertain times",  # EZB-Reden
+    "Philip R. Lane: The December 2026 monetary policy decision",
     "Christine Lagarde: Monetary policy and the green transition",
     "Interview with Frankfurter Allgemeine Zeitung",
 ]
@@ -284,6 +285,7 @@ class EndeZuEnde(unittest.TestCase):
         self.assertRegex(zeilen[2], r"^FEHLER +Kaputt +HTTP 500 ")
         self.assertRegex(zeilen[3], r"^OK +Quelle D ")
         self.assertIn(f"PUSH   8 Pkt.  Quelle A, vor 2 Min.: {WICHTIG_EN[0]}", zeilen)
+        self.assertNotIn("Stocks edge higher", ausgabe.getvalue())  # älter als 24 Stunden
         self.assertEqual(Server.pushs, [])  # schickt nichts
         self.assertFalse(na.STATE_FILE.exists())  # merkt sich nichts
 
