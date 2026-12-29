@@ -1,61 +1,14 @@
 name: Börsen-Alarm
-
 on:
-  # Den 5-Minuten-Takt gibt wecker.gs vor. Der Zeitplan von GitHub ("schedule") startete hier
-  # 12 Stunden lang kein einziges Mal und würde das Ganze nach 60 ruhigen Tagen abschalten.
-  workflow_dispatch:  # Anstoß vom Wecker oder Knopf "Run workflow": prüft sofort einmal
-    inputs:
-      test:
-        description: Test-Nachricht aufs Handy schicken
-        type: boolean
-      uebersicht:
-        description: Quellen und Schlagzeilen im Protokoll zeigen
-        type: boolean
-
+  workflow_dispatch:
 permissions:
   contents: read
-
-concurrency:
-  group: boersen-alarm
-
 jobs:
-  pruefen:
+  quellen:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - name: Hinweis, falls das Thema noch fehlt
-        if: env.NTFY_TOPIC == ''
-        run: echo "::warning::Das Secret NTFY_TOPIC fehlt noch (Settings, Secrets and variables, Actions)."
-
-      - name: Quellen und Schlagzeilen zeigen (falls angehakt oder das Thema fehlt)
-        if: inputs.uebersicht || env.NTFY_TOPIC == ''
-        run: python3 boersen_alarm.py --dry 400
-
-      - name: Test-Nachricht schicken (falls angehakt)
-        if: inputs.test && env.NTFY_TOPIC != ''
-        run: python3 boersen_alarm.py --test
-
-      - name: Gedächtnis laden (welche Meldungen schon da waren)
-        uses: actions/cache/restore@v6
-        with:
-          path: state.json
-          key: state-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: state-
-
-      - name: Nachrichten prüfen
-        id: pruefen
-        if: env.NTFY_TOPIC != ''
-        run: python3 boersen_alarm.py --once
-
-      - name: Gedächtnis speichern
-        if: steps.pruefen.outcome == 'success'
-        uses: actions/cache/save@v6
-        with:
-          path: state.json
-          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+      - run: python3 quellen_probe.py
