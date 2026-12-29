@@ -35,7 +35,7 @@ jobs:
 
       - name: Quellen und Schlagzeilen zeigen (falls angehakt oder das Thema fehlt)
         if: inputs.uebersicht || env.NTFY_TOPIC == ''
-        run: python3 boersen_alarm.py --dry 100
+        run: python3 boersen_alarm.py --dry 400
 
       - name: Test-Nachricht schicken (falls angehakt)
         if: inputs.test && env.NTFY_TOPIC != ''
