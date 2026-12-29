@@ -11,4 +11,4 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: python3 quellen_probe.py
+      - run: time python3 boersen_alarm.py --dry 45
