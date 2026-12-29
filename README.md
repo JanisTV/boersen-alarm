@@ -14,7 +14,7 @@ Punkte gibt es auf drei Wegen:
   dasselbe Neue, zählt jede einen Punkt. So fällt auch auf, was kein Stichwort trifft.
 
 > *„Fed cuts interest rates by a quarter point"* → fed 2 + cuts interest rates 4 +
-> interest rate 2 = **8 Punkte → Push**
+> interest rate 2 + Muster „Zentralbank ändert Zins" 3 = **11 Punkte → Push**
 
 🚨 ab 12 Punkten (dringend) · ⚠️ ab 8 · 📰 ab 6. Dieselbe Story aus mehreren Quellen
 kommt nur einmal, und nie mehr als 3 Pushs auf einmal. Läuft ein Großthema länger, kommen zwei
