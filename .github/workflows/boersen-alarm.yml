@@ -4,11 +4,25 @@ on:
 permissions:
   contents: read
 jobs:
-  quellen:
+  probe:
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    env:
+      NTFY_TOPIC: probe
+      NTFY_SERVER: http://127.0.0.1:8099
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: time python3 boersen_alarm.py --dry 45
+      - uses: actions/cache/restore@v6
+        with:
+          path: state.json
+          key: probe-${{ github.run_id }}
+          restore-keys: state-
+      - run: |
+          python3 -c "import json; z = json.load(open('state.json')); print('GEDAECHTNIS', len(z['gesehen']), 'gesehen,', len(z['gepusht']), 'gepusht')"
+          python3 attrappe.py & sleep 1
+          python3 boersen_alarm.py --once
+          echo "ZWEITER LAUF"
+          python3 boersen_alarm.py --once
+          python3 boersen_alarm.py --dry 12

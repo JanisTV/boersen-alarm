@@ -39,7 +39,7 @@ STATE_FILE = Path(os.environ.get("STATE_FILE") or Path(__file__).with_name("stat
 SCHWELLE = 6        # ab so vielen Punkten kommt ein Push (höher = seltener, aber wichtiger)
 MAX_PRO_LAUF = 3    # höchstens so viele Pushs auf einmal, der Rest kommt beim nächsten Lauf
 MAX_ALTER_MIN = 90  # ältere Meldungen werden ignoriert
-INTERVALL_SEK = 120  # Dauerbetrieb: Pause zwischen zwei Prüfungen
+INTERVALL_SEK = 120  # Dauerbetrieb: Pause zwischen zwei Prüfungen (tagesschau erlaubt 60 Abrufe pro Stunde)
 
 # Läuft ein Großthema länger, kommt es gebündelt: zwei Pushs sofort, danach frühestens nach
 # 60 Minuten, dann nach 120, 180 … Deutlich Wichtigeres (+3 Punkte) kommt trotzdem sofort.
@@ -63,7 +63,7 @@ FEEDS = [
     ("BBC Wirtschaft", "https://feeds.bbci.co.uk/news/business/rss.xml", 0, "en"),
     ("tagesschau", "https://www.tagesschau.de/index~rss2.xml", 0, "de"),
     ("tagesschau Wirtschaft", "https://www.tagesschau.de/wirtschaft/index~rss2.xml", 0, "de"),
-    # Eilmeldungen, von Redaktionen ausgewählt: Bei der SZ (etwa eine am Tag) genügt ein passendes Stichwort
+    # Eilmeldungen, von Redaktionen ausgewählt (SZ: etwa eine am Tag). Bei 5 Punkten genügt ein kleines Stichwort
     ("SZ Eilmeldung", "https://rss.sueddeutsche.de/rss/Eilmeldungen", 5, "de"),
     ("SPIEGEL Eilmeldung", "https://www.spiegel.de/schlagzeilen/eilmeldungen/index.rss", 5, "de"),  # oft leer
     ("tagesschau Eilmeldung", "https://www.tagesschau.de/api2u/homepage/", 6, "de"),  # nur Markiertes: immer Push
@@ -108,15 +108,15 @@ STICHWORTE = {
         "us economy shr*nk*": 6, "job growth": 3, "us job growth": 2, "jobless rate": 3, "recession": 3, "into recession": 3, "than expected": 2,
         # Krieg, Terror, Katastrophen
         "war": 3, "declares war": 1, "invasion": 6, "invade*": 6, "missile*": 3,
-        "airstrike*": 3, "strike*": 2, "attack*": 2, "surprise attack*": 3, "terror*": 3, "act of war": 3,
+        "airstrike*": 3, "air strike*": 3, "strike*": 2, "attack*": 2, "surprise attack*": 3, "terror*": 3, "act of war": 3,
         "bombing*": 2, "suicide bomb*": 1, "gunmen": 1, "hostage*": 3, "chemical attack*": 4,
         "chemical weapon*": 3, "shot down": 3, "shoots down": 3, "annexes": 6, "annexation": 3,
         "mobilization": 4, "mobilisation": 4, "no-fly zone": 4, "mutiny": 4, "uprising": 3, "rebellion": 3, "rebels": 1,
         "nuclear": 3, "nuclear test*": 3, "radiation": 3, "meltdown": 3, "coup": 5, "military coup": 2,
-        "seize* power": 4, "junta": 3, "military council": 3, "banks*stay shut": 3, "banks*stay closed": 3, "martial law": 6, "assassinat*": 3, "assassinated": 3, "assassination attempt": 3,
+        "seize* power": 4, "seize* control": 4, "ambassador*killed": 6, "junta": 3, "military council": 3, "banks*stay shut": 3, "banks*stay closed": 3, "martial law": 6, "assassinat*": 3, "assassinated": 3, "assassination attempt": 3,
         "combat operation*": 3, "military operation*": 3, "blockade*": 3, "pandemic": 3,
         "earthquake": 3, "powerful earthquake": 3, "major earthquake": 3, "massive earthquake": 3,
-        "tsunami*": 3, "explosion*": 2, "explosions heard": 4, "terror attack*": 2, "hurricane*": 2, "category 5": 3, "makes landfall": 2,
+        "tsunami*": 3, "typhoon*": 2, "huge blast*": 4, "blast* rock*": 4, "blast*kill*": 2, "explosion*": 2, "explosions heard": 4, "terror attack*": 2, "hurricane*": 2, "category 5": 3, "makes landfall": 2,
         "emergency": 3, "health emergency": 3, "declare*emergency": 1, "declare*pandemic": 3,
         "new virus": 3, "human-to-human": 4,
         "nato": 2, "article 4": 3, "article 5": 4, "airspace": 2, "clos* airspace": 3, "airspace closed": 3, "incursion*": 2, "drone*": 1,
@@ -339,7 +339,7 @@ MELDUNGSMUSTER = [(name, punkte, re.compile(muster, re.IGNORECASE)) for name, pu
 _ZAHL = r"(?<![\d.,$€])(?<!, )(\d{1,3}(?:[.,]\d{3})+|\d+)(?![.,]?\d|%|,|-?year|-?jähr| million| billion| million| prozent)|\b(dozens|scores|dutzende|hundreds|hunderte|thousands|tausende)\b"
 TOTE = re.compile(rf"(?:{_ZAHL})\+?(?:\W+\w+){{0,3}}?\W+(?:dead|killed|dies?|died|deaths|toten?|todesopfer|getötet|sterben|umgekommen)\b|"
                   rf"\b(?:kill(?:s|ed|ing)?|death toll|tötet|töten|todesopfer)\b\D{{0,25}}?(?:{_ZAHL})", re.IGNORECASE)
-BILANZ = re.compile(r"\b(?:war|krieg|since|seit|(?:this|last|each|every|per|a) year|study|studie|(?:new|un) report|report says|estimates?|"
+BILANZ = re.compile(r"\b(?:war|krieg|since|seit|(?:this|last|each|every|per|a) year|study|studie|(?:new|un) report|report says|"
                     r"so far|in \d+ (?:days|weeks|months|years)|dieses jahr|pro jahr|jährlich|bisher|insgesamt)\b", re.IGNORECASE)
 TOTE_WORT = {"do": 30, "sc": 30, "du": 30, "hu": 200, "th": 2000, "ta": 2000}
 TAG = re.compile(r"<[^>]+>")
@@ -366,18 +366,19 @@ GLEICH = re.compile("|".join(f"(?P<{name}>{anfaenge})" for name, anfaenge in {
     "angriff": "attack|strik|airstrik|bomb|raid|angriff|angegriff|angreif|greif|us-angriff|us-milit|militärschl|luftschl|anschl",
     "rakete": "missil|rocket|raket|marschflug", "beben": "quake|earthq|erdbeb|beben", "explosion": "explo|blast",
     "absturz": "crash|absturz|abstürz|abgestürz", "drohne": "dron|drohn", "sturm": "storm|sturm|hurric|hurrik|typhoon|taifun|cyclon|zyklon",
-    "zoll": "tariff|zoll|zöll|strafz", "zins": "rates?$|zins|leitz", "waffenruhe": "ceasef|truce|waffenr|waffens|feuerpau",
-    "wahl": "elect|wahl", "ruecktritt": "resign|rücktr|zurückget|tritt$", "luftraum": "airspac|luftr", "export": "export", "bank": "bank",
+    "zoll": "tariff|zoll|zöll|strafz", "zins": "rates?$|zins|leitz", "senkung": "cuts?$|slash|lowers|senk", "erhoehung": "raise|hike|lifts|erhöh|hebt|anheb",
+    "fed": "fed$|federalres|fomc|us-notenb", "ezb": "ecb$|ezb$", "waffenruhe": "ceasef|truce|waffenr|waffens|feuerpau",
+    "wahl": "elect(?!r)|wahl", "ruecktritt": "resign|rücktr|zurückget|tritt$", "luftraum": "airspac|luftr", "export": "export", "bank": "bank",
     "kuba": "cuba|kuba|havan", "russland": "russ|moscow|moskau|kreml", "ukraine": "ukrain|kyiv|kiev|kiew", "china": "chin|beijing|peking",
     "finnland": "finn|finland|helsink", "polen": "poland|polish|pole|poln|warsaw|warschau", "iran": "iran|tehran|teheran",
     "israel": "israel", "tuerkei": "turk|türk|ankara", "frankreich": "france$|french|frankr|franz", "deutschland": "german|deutsch|berlin",
-    "grossbritannien": "brit|uk$|london|großbr", "indien": "india|indien|indisch", "japan": "japan|tokyo|tokio", "nordkorea": "northkor|nordkor",
+    "grossbritannien": "brit|uk$|london|großbr", "indien": "india(?!na)|indien|indisch", "japan": "japan|tokyo|tokio", "nordkorea": "northkor|nordkor",
     "suedkorea": "southkor|südkor|seoul", "aegypten": "egypt|ägypt|cairo|kairo", "syrien": "syria|syrien|syrisch|damasc|damask",
     "irak": "iraq|irak|baghd|bagdad", "libanon": "leban|liban|beirut", "mexiko": "mexic|mexik", "brasilien": "brazil|brasil",
     "spanien": "spain|spanish|spani", "italien": "ital", "griechenland": "greece|greek|griech", "ungarn": "hungar|ungar",
 }.items()))
-ZWEITEILIG = re.compile(r"\b(hong|new|north|south|saudi|sri|white|supreme|middle|wall|security|los|san|puerto|air) "
-                        r"(kong|york|korean?|arabia|lanka|house|court|east|street|council|angeles|francisco|rico|force)\b")
+ZWEITEILIG = re.compile(r"\b(hong|new|north|south|saudi|sri|white|supreme|middle|wall|security|los|san|puerto|air|federal) "
+                        r"(kong|york|mexico|zealand|jersey|orleans|korean?|arabia|lanka|house|court|east|street|council|angeles|francisco|rico|force|reserve)\b")
 
 
 def _muster(wort):
@@ -727,7 +728,7 @@ def pruefen(zustand, ergebnis=None):
         gesehen[m["id"]] = jetzt  # Liveblogs ändern dauernd die Schlagzeile: ein Push pro Artikel
         gepusht.append([jetzt, m["titel"]])
         gesendet += 1
-        log(f"PUSH {m['punkte']:g} Pkt. · {m['quelle']}: {m['titel']}")
+        log(f"PUSH {m['punkte']:g} Pkt. · {m['quelle']}: {fuers_protokoll(m)}")
 
     zustand["gesehen"] = {k: v for k, v in gesehen.items() if jetzt - v < 3 * 86400}
     zustand["gepusht"] = [p for p in gepusht if jetzt - p[0] < 86400]
@@ -735,6 +736,12 @@ def pruefen(zustand, ergebnis=None):
     log(f"{len(meldungen)} Meldungen aus {ok}/{len(ergebnis)} Quellen geprüft, {gesendet} Push"
         + (f", {gebuendelt} weitere zu laufenden Themen zurückgehalten" if gebuendelt else ""))
     return gesendet
+
+
+def fuers_protokoll(m):
+    """Protokolle auf GitHub sind öffentlich. Inhalte aus der tagesschau-App sind nur zum privaten
+    Gebrauch frei, deshalb steht dort statt der Schlagzeile nur der Link."""
+    return m["link"] if m["quelle"] == "tagesschau Eilmeldung" else m["titel"]
 
 
 def dauer(minuten):
@@ -761,14 +768,14 @@ def uebersicht(ergebnis, anzahl):
         frisch = alter is None or alter <= MAX_ALTER_MIN
         marke = "PUSH" if m["punkte"] >= SCHWELLE and frisch else ""
         wann = "ohne Zeitangabe" if alter is None else f"vor {dauer(alter)}"
-        print(f"{marke:<4} {m['punkte']:>3g} Pkt.  {m['quelle']}, {wann}: {m['titel'][:110]}")
+        print(f"{marke:<4} {m['punkte']:>3g} Pkt.  {m['quelle']}, {wann}: {fuers_protokoll(m)[:110]}")
     print("\nDarüber berichten gerade mehrere Redaktionen (jede zählt einen Punkt dazu):")
     gezeigt = []
     for redaktionen in geschichten([m for _, liste, _ in ergebnis for m in liste], jetzt):
         titel = {m["titel"] for m in redaktionen.values()}
         if not any(titel & g for g in gezeigt):
             beste = max(redaktionen.values(), key=lambda m: m["punkte"])
-            print(f"{len(redaktionen):>4} Redaktionen, {beste['punkte'] + len(redaktionen):g} Pkt.: {beste['titel'][:110]}")
+            print(f"{len(redaktionen):>4} Redaktionen, {beste['punkte'] + len(redaktionen):g} Pkt.: {fuers_protokoll(beste)[:110]}")
         gezeigt.append(titel)
     print("" if gezeigt else "   gerade nichts\n")
 
