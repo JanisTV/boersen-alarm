@@ -3,10 +3,15 @@
 Schickt dir eine Push-Nachricht aufs Handy, sobald eine **marktbewegende Nachricht**
 erscheint: Zinsentscheide, Inflationsdaten, Zölle, Kriege, Kursstürze, Pleiten.
 
-**So funktioniert's:** Das Skript liest jede Minute (auf GitHub alle 5 Minuten) 9 kostenlose Nachrichten-Feeds
-(Fed, EZB, MarketWatch, CNBC, WSJ, BBC, tagesschau), gibt jeder Schlagzeile Punkte
-für wichtige Stichwörter und schickt alles ab 6 Punkten über die App **ntfy** aufs Handy.
-Tippen auf den Push öffnet den Artikel. Keine API-Keys, kein Konto, kostenlos.
+**So funktioniert's:** Das Skript liest auf GitHub alle 5 Minuten (auf dem eigenen Computer alle 2) kostenlose
+Nachrichten-Feeds, gibt jeder Meldung Punkte und schickt alles ab 6 Punkten über die App **ntfy**
+aufs Handy. Tippen auf den Push öffnet den Artikel. Keine API-Keys, kein Konto, kostenlos.
+
+Punkte gibt es auf drei Wegen:
+- **Stichwörter** in Schlagzeilen von Fed, EZB, MarketWatch, CNBC, WSJ, BBC und tagesschau
+- **Eilmeldungen**, die SZ, SPIEGEL und tagesschau von Hand auswählen (5 oder 6 Punkte extra)
+- **Viele Redaktionen auf einmal:** Berichten mindestens 3 von gut 15 Redaktionen binnen 3 Stunden über
+  dasselbe Neue, zählt jede einen Punkt. So fällt auch auf, was kein Stichwort trifft.
 
 > *„Fed cuts interest rates by a quarter point"* → fed 2 + cuts interest rates 4 +
 > interest rate 2 = **8 Punkte → Push**
@@ -26,7 +31,7 @@ Pushs sofort und weitere in wachsenden Abständen (nach 1, 2, 3 … Stunden).
 
 Das Handy bekommt sofort „✅ Börsen-Alarm ist verbunden". Im Fenster steht, welche Quellen
 antworten (`OK`, `FEHLER`, oder `ALT` für Quellen, die nichts Neues mehr liefern). Danach prüft
-das Skript jede Minute, solange das Fenster offen und der Computer wach ist.
+das Skript alle 2 Minuten, solange das Fenster offen und der Computer wach ist.
 
 Nötig ist nur Python 3.9 oder neuer. Die Dateiendung ist egal: Auch eine als `.txt`
 gespeicherte Kopie startet.
@@ -62,7 +67,10 @@ Gut zu wissen:
 |---|---|
 | `SCHWELLE = 6` | höher = seltener, aber wichtiger |
 | `FEEDS` | Quellen mit Bonuspunkten (Meldungen der Fed zur Geldpolitik pushen immer) |
+| `VERGLEICH` | weitere Redaktionen, die nur zum Vergleich mitlesen |
 | `STICHWORTE` | Wörter und Punkte, getrennt für englische und deutsche Quellen |
+| `NAMEN` | Börsen und Konzerne, davon zählt nur der höchste Wert |
+| `MELDUNGSMUSTER` | Muster für Fälle, die einzelne Wörter nicht treffen, z. B. „Staat greift Staat an" |
 | `MAX_PRO_LAUF = 3` | Schutz vor einer Push-Flut |
 | `THEMA_PAUSE_MIN = 60` | so lange ruht ein Großthema nach zwei Pushs, danach immer länger |
 
@@ -72,6 +80,8 @@ prüft das Skript ohne Internet.
 
 ## Grenzen
 
-- Stichwortfilter statt KI: übersieht manches und meldet manchmal Unwichtiges.
+- Feste Regeln statt KI: Der Alarm übersieht manches und meldet manchmal Unwichtiges. In einem Test mit
+  echten Schlagzeilen zu 50 Großereignissen von 2008 bis 2016 trafen die Stichwörter allein auf Anhieb nur 14.
+  Deshalb zählen auch Eilmeldungen und die Zahl der Redaktionen.
 - RSS-Feeds sind schnell, aber kein Profi-Terminal: je nach Quelle einige Minuten Verzögerung.
 - Keine Anlageberatung. Eine Schlagzeile ist ein Hinweis, kein Handelssignal.
