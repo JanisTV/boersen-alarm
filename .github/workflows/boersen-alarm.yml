@@ -1,28 +1,61 @@
 name: Börsen-Alarm
+
 on:
-  workflow_dispatch:
+  # Den 5-Minuten-Takt gibt wecker.gs vor. Der Zeitplan von GitHub ("schedule") startete hier
+  # 12 Stunden lang kein einziges Mal und würde das Ganze nach 60 ruhigen Tagen abschalten.
+  workflow_dispatch:  # Anstoß vom Wecker oder Knopf "Run workflow": prüft sofort einmal
+    inputs:
+      test:
+        description: Test-Nachricht aufs Handy schicken
+        type: boolean
+      uebersicht:
+        description: Quellen und Schlagzeilen im Protokoll zeigen
+        type: boolean
+
 permissions:
   contents: read
+
+concurrency:
+  group: boersen-alarm
+
 jobs:
-  probe:
+  pruefen:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     env:
-      NTFY_TOPIC: probe
-      NTFY_SERVER: http://127.0.0.1:8099
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/cache/restore@v6
+
+      - name: Hinweis, falls das Thema noch fehlt
+        if: env.NTFY_TOPIC == ''
+        run: echo "::warning::Das Secret NTFY_TOPIC fehlt noch (Settings, Secrets and variables, Actions)."
+
+      - name: Quellen und Schlagzeilen zeigen (falls angehakt oder das Thema fehlt)
+        if: inputs.uebersicht || env.NTFY_TOPIC == ''
+        run: python3 boersen_alarm.py --dry 400
+
+      - name: Test-Nachricht schicken (falls angehakt)
+        if: inputs.test && env.NTFY_TOPIC != ''
+        run: python3 boersen_alarm.py --test
+
+      - name: Gedächtnis laden (welche Meldungen schon da waren)
+        uses: actions/cache/restore@v6
         with:
           path: state.json
-          key: probe-${{ github.run_id }}
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: state-
-      - run: |
-          python3 -c "import json; z = json.load(open('state.json')); print('GEDAECHTNIS', len(z['gesehen']), 'gesehen,', len(z['gepusht']), 'gepusht')"
-          python3 attrappe.py & sleep 1
-          python3 boersen_alarm.py --once
-          echo "ZWEITER LAUF"
-          python3 boersen_alarm.py --once
-          python3 boersen_alarm.py --dry 12
+
+      - name: Nachrichten prüfen
+        id: pruefen
+        if: env.NTFY_TOPIC != ''
+        run: python3 boersen_alarm.py --once
+
+      - name: Gedächtnis speichern
+        if: steps.pruefen.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}

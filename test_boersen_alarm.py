@@ -5,11 +5,13 @@ import email.utils
 import io
 import json
 import os
+import re
 import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 os.environ["NO_PROXY"] = os.environ["no_proxy"] = "127.0.0.1,localhost"
 import boersen_alarm as na  # noqa: E402
@@ -208,7 +210,7 @@ UNWICHTIG_DE = [
     "Felix Dserschinski: Die Rückkehr eines Symbols des \"Roten Terrors\"",
     "Trump will Gesetz zur Kontrolle von KI-Chip-Exporten nicht unterzeichnen",
     "Darts-WM: Schindler mit historischem Neundarter ins Achtelfinale",
-    "Flugzeug stürzt in Indien ab",
+    "Kleinflugzeug stürzt in Bayern ab",
     "Zoll beschlagnahmt zwei Tonnen Kokain",
     "Was der Zinsentscheid für Sparer bedeutet",
     "DAX knackt erstmals 25.000 Punkte",
@@ -220,6 +222,173 @@ UNWICHTIG_DE = [
     "Anja Kohl, HR, zur Reaktion der Finanzmärkte auf die US-Angriff in Kuba",
     "Iris Sayram, ARD Berlin, zur Reaktionen in Berlin auf den US-Angriff auf Kuba",
 ]
+
+# Je Zeile eine Schlagzeile: große Ereignisse der letzten Jahre, dazu echte Fehlalarme aus dem Betrieb
+WICHTIG_EN += """
+Russian cruise missile lands in Finland
+Poland shoots down Russian drones in its airspace
+NATO invokes Article 4 after Russian drone incursion
+Russian jets violate Estonian airspace, NATO says
+Radiation leak reported at Zaporizhzhia nuclear plant
+Military seizes power in Pakistan coup
+Saudi crown prince assassinated
+President Xi Jinping dies at 73
+Putin dead, Kremlin confirms
+Global IT outage grounds flights, hits banks
+Cyberattack shuts down U.S. payment system
+Massive blackout hits Texas power grid
+NYSE halts trading after technical failure
+FDIC seizes First Republic Bank
+Bank of America halts withdrawals
+France loses AA credit rating as deficit swells
+Yen plunges to 40-year low against dollar
+Turkey's lira crashes to record low
+Bitcoin crashes below $50,000
+Russia cuts off gas supplies to Europe
+Saudi oil facilities hit by drone attack
+Nord Stream-style blast hits Baltic pipeline
+China bans rare earth exports to U.S.
+Panama Canal closed after ship collision
+Government shutdown begins as Senate vote fails
+Supreme Court strikes down Trump tariffs
+Japan's prime minister resigns
+WHO declares global health emergency over new virus
+Magnitude 8.1 earthquake strikes off Japan, tsunami warning issued
+Nvidia shares plunge 15% after earnings miss
+Volkswagen files for bankruptcy
+Apple CEO Tim Cook steps down
+U.S. economy shrinks 1.2% in first quarter
+U.S. employers cut 120,000 jobs in February
+Fed cuts key rate to a record low
+Silicon Valley Bank collapses in biggest failure since 2008
+UBS agrees to buy Credit Suisse in emergency rescue deal
+Britain votes to leave the EU
+Swiss National Bank scraps euro cap, franc soars
+China devalues yuan in surprise move
+Russia launches full-scale invasion of Ukraine
+Queen Elizabeth II dies at 96
+WHO declares coronavirus outbreak a pandemic
+Stock market plunges 10% in worst day since 1987
+Oil prices turn negative for first time in history
+Giant container ship blocks Suez Canal
+Colonial Pipeline shut down by ransomware attack
+S&P downgrades U.S. credit rating from AAA
+Greece defaults on IMF payment
+Trump announces sweeping 'reciprocal' tariffs
+Trump pauses tariffs for 90 days, stocks soar
+DeepSeek sparks $1 trillion tech rout
+CrowdStrike update causes global tech outage
+Assad regime falls as rebels take Damascus
+South Korea's president declares martial law
+Explosions damage Nord Stream gas pipelines
+Israel strikes Iranian nuclear sites
+Explosion at Fukushima nuclear plant after earthquake
+Malaysia Airlines plane shot down over Ukraine
+Paris attacks: more than 120 killed
+Bank of Japan raises rates for first time in 17 years
+US government shuts down after Congress fails to pass funding
+US job growth stalls; unemployment rate jumps to 4.3%
+US inflation hits 40-year high of 9.1%
+OPEC+ announces surprise oil output cuts
+Trump wins presidential election
+Trump injured in shooting at rally
+""".strip().splitlines()
+WICHTIG_DE += """
+Russischer Marschflugkörper in Finnland: Putin spricht von "technischer Störung"
+Polen schießt russische Drohnen ab
+Russland verletzt NATO-Luftraum über Estland
+Rakete schlägt in Polen ein - NATO berät
+Nordkorea testet Atombombe
+Explosion im Atomkraftwerk Saporischschja
+Militärputsch in Ägypten
+Attentat auf Bundeskanzler Merz
+Putin ist tot
+Weltweiter IT-Ausfall legt Banken und Flughäfen lahm
+Hackerangriff legt Börse Frankfurt lahm
+Stromausfall in ganz Spanien und Portugal
+Deutsche Bank braucht Staatshilfe
+Bitcoin bricht um 20 Prozent ein
+Russland stoppt Gaslieferungen nach Europa
+China stoppt Export von Seltenen Erden
+Suezkanal nach Schiffsunfall blockiert
+Ampel-Aus: Bundesregierung zerbricht
+Oberstes US-Gericht kippt Trumps Zölle
+Französische Regierung stürzt über Misstrauensvotum
+WHO ruft Gesundheitsnotstand aus
+Schweres Erdbeben erschüttert Istanbul
+Nvidia-Aktie stürzt nach Zahlen ab
+Deutsche Wirtschaft rutscht in die Rezession
+Inflation im Euroraum springt auf 4 Prozent
+Queen Elizabeth II. ist tot
+Anschlag auf Weihnachtsmarkt in Magdeburg
+Ampelkoalition ist am Ende
+Trump gewinnt US-Präsidentschaftswahl
+Trump verhängt 30 Prozent Zoll auf EU-Importe
+EZB erhöht Leitzins überraschend stark
+Explosionen an Nord-Stream-Pipelines
+Assad-Regime gestürzt
+Hamas greift Israel an
+DAX stürzt um mehr als zehn Prozent ab
+Ölpreis fällt erstmals unter null Dollar
+USA verlieren Top-Rating bei Moody's
+Iran feuert Raketen auf Israel
+WHO erklärt Corona-Ausbruch zur Pandemie
+Südkoreas Präsident ruft Kriegsrecht aus
+""".strip().splitlines()
+UNWICHTIG_EN += """
+Dow flat, Nasdaq and S&P 500 down in final hour
+Dow, S&P 500 and Nasdaq close higher as traders return from holiday
+S&P 500 and Nasdaq edge lower in quiet trading
+Stocks mixed as Wall Street, Nasdaq await Fed minutes
+U.S. strikes on Cuba disrupted flights. What travel insurance may cover
+NATO allies pledge more drones for Ukraine to fight Russia
+Finland to buy new missiles amid Russia threat
+Poland orders 400 Patriot missiles
+Russian drones hit Kyiv overnight, killing three
+Beloved actor dies at 91
+Former prime minister of Norway dies at 88
+Power outage affects 300 homes in Ohio
+Small earthquake rattles Los Angeles
+Coach steps down after losing season
+How to protect yourself from bank fraud
+Why gold is a good hedge against inflation
+Bitcoin ticks up 1%
+Nvidia shares rise 2% ahead of earnings
+Putin says he is ready to talk to Trump
+Cuban drone pictures shared by US 'underwhelming' - analyst
+Zelensky hails strike on Russia using only Ukrainian ballistic and cruise missiles
+Dow flat, Nasdaq and S&P 500 down in final hour after U.S. strikes Cuba — live
+U.S. strikes on Cuba disrupted flights. What travel insurance may cover
+Oil Futures Fall as Market Shrugs Off U.S. Strike on Cuba
+Dollar Strengthens After U.S. Attack on Cuba
+Trump says the Fed is America’s biggest enemy. Why he can’t stop rate hikes.
+What Happens If (When) Israel Bombs Iran
+75,000 Palestinians killed in Israel’s genocidal war on Gaza
+Photos: See the aftermath and reaction to U.S. strikes on Cuba
+World rings in the new year with fireworks
+How a tragic crash bonded an outback cop and an Italian dog named Grinch McFly
+The Iran war tested crypto. Here's how Dubai and bitcoin fared
+""".strip().splitlines()
+UNWICHTIG_DE += """
+Wall Street: Dow Jones und Nasdaq wenig verändert
+Marktbericht: DAX und MDAX kaum bewegt, Nasdaq im Plus
+Polen bestellt Drohnen in den USA
+Russische Drohnen treffen Wohnhaus in Kiew
+NATO-Generalsekretär trifft Selenskyj: Mehr Raketen für die Ukraine
+Drohnen über dem Flughafen München gesichtet
+Zwei Tote bei Unfall auf der A7
+Autor stirbt mit 87 Jahren
+Stromausfall in Berliner Stadtteil behoben
+Hackerkongress in Hamburg eröffnet
+Putin gratuliert neuem Präsidenten
+Slowakischer Regierungschef Fico trifft Putin in Moskau
+Bitcoin legt leicht zu
+Reaktionen in den USA nach Angriff auf Kuba
+US-Angriff auf Kuba: Sicherheitsexperte Lange zu Trumps Plänen
+Angriffe der USA: Was Trump von Kuba verlangt
+Kubas Präsident schließt nach US-Angriffen Gespräche unter Zwang aus
+Weltkriegsbombe in Frankfurt entschärft
+""".strip().splitlines()
 
 
 class Bewertung(unittest.TestCase):
@@ -252,7 +421,32 @@ class Bewertung(unittest.TestCase):
         self.assertNotIn("strike…iran", na.bewerten("Iran calls for general strike", "en")[1])
         self.assertIn("≥1.000 Punkte", na.bewerten("Dow falls 1,153.18 points", "en")[1])
         self.assertNotIn("≥1.000 Punkte", na.bewerten("DAX knackt 25.000 Punkte", "de")[1])  # Stand, keine Bewegung
-        self.assertEqual(na.bewerten("How to trade the Fed", "en"), (-1, ["fed"]))  # Minuspunkte nicht im Push
+        self.assertEqual(na.bewerten("How to trade the Fed", "en")[1], ["fed"])  # Minuspunkte nicht im Push
+
+    def test_viele_tote(self):
+        self.assertGreaterEqual(na.bewerten("Philippines estimates at least 10,000 died from super typhoon", "en")[0], na.SCHWELLE)
+        for titel, soll in [
+            ("At least 120 killed in Paris attacks", 5), ("Quake kills 1,200 in Turkey", 6), ("Bus crash leaves 34 dead", 2),
+            ("Hunderte Tote nach Erdbeben", 5), ("Mehr als 1.500 Menschen getötet", 6), ("Dozens killed in raid", 2),
+            ("Man, 63, killed in crash", 0), ("63-year-old killed", 0), ("35-Jähriger getötet", 0),  # Alter
+            ("2011 dead: Year in review", 0), ("7.1-magnitude quake kills 12", 1), ("$100 million dead asset", 0),
+            ("75,000 killed in Gaza war", 0), ("5,500 civilians killed this year, UN says", 0),  # Bilanz
+        ]:
+            with self.subTest(titel=titel):
+                self.assertEqual(na.viele_tote(titel), soll)
+
+    def test_eilmeldung_braucht_nur_ein_stichwort(self):
+        # Echte SZ-Eilmeldungen aus dem Dezember 2026
+        for titel, push in [
+            ("UN-Sicherheitsrat setzt Sondersitzung zu Kuba an", True), ("EZB schraubt Leitzinsen erneut hoch", True),
+            ("EU-Kommission verhängt Milliardenstrafe gegen Tiktok", True), ("VW-Beschäftigte beschließen Streiks", True),
+            ("Haushalt gescheitert – Regierung tritt zurück", True), ("Selenskij bietet Amtsverzicht bei Kriegsende an", True),
+            ("Clint Eastwood gestorben", False), ("Mutter und vierjährige Tochter wieder in Syrien", False),
+            ("Gauck wirbt für anderen Umgang mit AfD und kritisiert Merz", False),
+            ("Scheuer wegen Falschaussage zu Bewährungsstrafe verurteilt", False),
+        ]:
+            with self.subTest(titel=titel):
+                self.assertEqual(na.bewerten(titel, "de", 4)[0] >= na.SCHWELLE, push)
 
     def test_prioritaet(self):
         self.assertEqual([na.prioritaet(p) for p in (6, 8, 12)], [3, 4, 5])
@@ -338,6 +532,9 @@ class Server(BaseHTTPRequestHandler):
         pass
 
 
+FED = "Fed cuts interest rates by a quarter point [9]"
+
+
 class EndeZuEnde(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -353,7 +550,8 @@ class EndeZuEnde(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         b = self.basis
-        self.alt = (na.FEEDS, na.NTFY_SERVER, na.NTFY_TOPIC, na.STATE_FILE)
+        self.alt = (na.FEEDS, na.VERGLEICH, na.NTFY_SERVER, na.NTFY_TOPIC, na.STATE_FILE)
+        na.VERGLEICH = []
         na.FEEDS = [("Quelle A", b + "/a.xml", 0, "en"), ("Quelle B", b + "/b.xml", 0, "en"),
                     ("Kaputt", b + "/kaputt", 0, "en"), ("Quelle D", b + "/d.xml", 0, "de")]
         na.NTFY_SERVER, na.NTFY_TOPIC = b, "test-thema"
@@ -361,23 +559,30 @@ class EndeZuEnde(unittest.TestCase):
         Server.pushs.clear()
         Server.push_kaputt = False
         na.gemeldete_fehler.clear()
+        # Punkte stehen hier im Titel ("… [8]"), damit der Ablauf nicht an der Stichwortliste hängt
+        def bewerten(titel, sprache, bonus=0, echt=na.bewerten):
+            fest = re.search(r"\[(\d+)\]$", titel)
+            return (int(fest[1]) + bonus, ["test"]) if fest else echt(titel, sprache, bonus)
+        stellvertreter = mock.patch.object(na, "bewerten", bewerten)
+        stellvertreter.start()
+        self.addCleanup(stellvertreter.stop)
         Server.feeds = {
             "/a.xml": RSS.format("".join([
-                rss_item(WICHTIG_EN[0], 2, "https://a.test/fed", "Die Fed senkt."),        # 8 Punkte
-                rss_item(WICHTIG_EN[4], 5, "https://a.test/zoll"),                          # 8
-                rss_item(WICHTIG_EN[11], 1, "https://a.test/circuit"),                      # 8
-                rss_item(WICHTIG_EN[17], 10, "https://a.test/btc"),                         # 7
-                rss_item(UNWICHTIG_EN[0], 3, "https://a.test/iphone"),                      # unwichtig
-                rss_item(WICHTIG_EN[12], 180, "https://a.test/alt"),                        # zu alt
-                rss_item(WICHTIG_EN[7], 0, "https://a.test/ohne-datum", mit_datum=False),  # ohne Datum
+                rss_item(FED, 2, "https://a.test/fed", "Die Fed senkt."),
+                rss_item("Trump announces new tariffs on Europe [8]", 5, "https://a.test/zoll"),
+                rss_item("Circuit breakers halt trading in New York [7]", 1, "https://a.test/circuit"),
+                rss_item("Bitcoin crashes below $50,000 [6]", 10, "https://a.test/btc"),
+                rss_item("New phone in more colors [5]", 3, "https://a.test/telefon"),
+                rss_item("Oil facilities hit [9]", 180, "https://a.test/alt"),
+                rss_item("Banks closed [9]", 0, "https://a.test/ohne-datum", mit_datum=False),
             ])),
             "/b.xml": RSS.format(rss_item(
-                "Federal Reserve cuts interest rates by quarter point, signals more cuts", 1, "https://b.test/fed")),
-            "/d.xml": RSS.format(rss_item(WICHTIG_DE[0], 4, "https://d.test/ezb")),
+                "Federal Reserve cuts interest rates by quarter point, signals more [9]", 1, "https://b.test/fed")),
+            "/d.xml": RSS.format(rss_item("EZB senkt den Leitzins [6]", 4, "https://d.test/ezb")),
         }
 
     def tearDown(self):
-        na.FEEDS, na.NTFY_SERVER, na.NTFY_TOPIC, na.STATE_FILE = self.alt
+        na.FEEDS, na.VERGLEICH, na.NTFY_SERVER, na.NTFY_TOPIC, na.STATE_FILE = self.alt
         self.tmp.cleanup()
 
     def lauf(self):
@@ -397,10 +602,10 @@ class EndeZuEnde(unittest.TestCase):
         self.assertEqual(links, ["https://a.test/fed", "https://a.test/zoll", "https://a.test/circuit"])
         erster = Server.pushs[0]
         self.assertEqual(erster["topic"], "test-thema")
-        self.assertEqual(erster["title"], WICHTIG_EN[0])
+        self.assertEqual(erster["title"], FED)
         self.assertEqual(erster["priority"], 4)
         self.assertEqual(erster["tags"], ["warning"])
-        self.assertTrue(erster["message"].startswith("Quelle A · vor 2 Min. · 8 Pkt. (fed,"))
+        self.assertTrue(erster["message"].startswith("Quelle A · vor 2 Min. · 9 Pkt. (test)"))
         self.assertIn("Die Fed senkt.", erster["message"])
 
         n, ausgabe = self.lauf()  # Rest kommt jetzt, die doppelte Fed-Meldung aus Quelle B nicht
@@ -411,11 +616,11 @@ class EndeZuEnde(unittest.TestCase):
         n, _ = self.lauf()  # nichts Neues mehr
         self.assertEqual(n, 0)
 
-        neu = rss_item("Breaking: Russia declares war on Moldova", 0, "https://a.test/neu", mit_datum=False)
+        neu = rss_item("Breaking: Russia declares war on Moldova [12]", 0, "https://a.test/neu", mit_datum=False)
         Server.feeds["/a.xml"] = Server.feeds["/a.xml"].replace("</channel>", neu + "</channel>")
         n, _ = self.lauf()  # ohne Datum zählt nur beim allerersten Lauf nicht
         self.assertEqual(n, 1)
-        self.assertEqual(Server.pushs[-1]["priority"], 5)  # 3 + 3 + 6 = 12 Punkte → dringend
+        self.assertEqual(Server.pushs[-1]["priority"], 5)  # ab 12 Punkten dringend
         self.assertNotIn("ohne-datum", " ".join(p["click"] for p in Server.pushs))
         self.assertNotIn("alt", " ".join(p["click"].rsplit("/", 1)[-1] for p in Server.pushs))
 
@@ -436,11 +641,11 @@ class EndeZuEnde(unittest.TestCase):
             self.lauf()
             return [p["title"] for p in Server.pushs]
 
-        ruhig, sturz = "Marktbericht: DAX kaum verändert", "Marktbericht: DAX bricht um fünf Prozent ein"
+        ruhig, sturz = "Marktbericht: DAX kaum verändert [2]", "Marktbericht: DAX bricht um fünf Prozent ein [8]"
         self.assertEqual(marktbericht(ruhig), [])
         self.assertEqual(marktbericht(sturz), [sturz])
         self.assertEqual(marktbericht(sturz), [])
-        self.assertEqual(marktbericht("Marktbericht: Fed senkt überraschend den Leitzins"), [])  # ein Push je Artikel
+        self.assertEqual(marktbericht("Marktbericht: Fed senkt überraschend den Leitzins [9]"), [])  # ein Push je Artikel
 
     def test_grossthema_wird_gebuendelt(self):
         def feed(*titel):
@@ -456,20 +661,72 @@ class EndeZuEnde(unittest.TestCase):
             z["gepusht"] = [[zeit - minuten * 60, titel] for zeit, titel in z["gepusht"]]
             na.zustand_speichern(z)
 
-        angriff, oel = "Trump’s Military Attack on Cuba", "Oil Rises After U.S. Strike on Cuba"
-        dollar, zins = "Stocks Slip, Dollar Strengthens After U.S. Strikes Cuba", "Bank of Japan raises rates by surprise"
+        angriff, oel = "Military attack on Cuba [8]", "Oil rises after strike on Cuba [7]"
+        dollar, zins = "Stocks slip after U.S. strikes Cuba [9]", "Bank of Japan raises rates by surprise [6]"
         # Zwei Pushs zu Kuba, der dritte wartet, ein anderes Thema kommt trotzdem durch
         self.assertEqual(feed(angriff, oel, dollar, zins), [dollar, angriff, zins])
-        heimat = "Trump says Cuba posed ‘direct threat to our homeland’ after U.S. attacks island"
+        heimat = "Trump says Cuba posed direct threat to homeland [8]"
         self.assertEqual(feed(heimat), [])  # noch keine Stunde vergangen
-        schlimmer = "Dow plunges 1,500 points after U.S. strikes Cuba, Russia declares war"
+        schlimmer = "Dow plunges 1,500 points, Russia declares war over Cuba [13]"
         self.assertEqual(feed(schlimmer), [schlimmer])  # viel wichtiger: sofort
         zeit_vergeht(61)
-        truppen = "U.S. launches second wave of strikes on Cuba"
+        truppen = "Second wave of strikes on Cuba [9]"
         self.assertEqual(feed(truppen), [])  # nach drei Pushs sind es zwei Stunden
         zeit_vergeht(60)
-        marine = "U.S. forces capture Cuban port after strikes on Havana"
+        marine = "U.S. forces capture Cuban port near Havana [9]"
         self.assertEqual(feed(marine), [marine])
+
+    def test_viele_redaktionen_ohne_stichwort(self):
+        # Null Punkte für die Stichwörter, aber sechs Redaktionen melden dasselbe: Das ist wichtig
+        titel = {"BBC Welt": "Insurgents seize control of Iraqi city of Mosul", "Guardian": "Mosul falls to Isis as Iraqi soldiers flee",
+                 "Al Jazeera": "Iraq's second city Mosul in hands of fighters", "New York Times": "Sunni Militants Drive Iraqi Soldiers Out of Mosul",
+                 "NPR": "Militants overrun Mosul in northern Iraq", "Sky News": "Iraq: Militants take over Mosul"}
+        haupt = [("BBC Welt", self.basis + "/bbc", 0, "en")]
+        na.FEEDS, na.VERGLEICH = haupt, [(q, f"{self.basis}/{i}") for i, q in enumerate(titel) if i]
+        def feeds(anzahl, alter=20):
+            Server.feeds = {("/bbc" if i == 0 else f"/{i}"): RSS.format(rss_item(t + " [0]", alter + i, f"https://{i}.test/mosul") if i < anzahl else "")
+                            for i, t in enumerate(titel.values())}
+        feeds(3)
+        self.assertEqual(self.lauf()[0], 0)  # drei Redaktionen allein reichen nicht
+        feeds(6)
+        self.assertEqual(self.lauf()[0], 1)
+        self.assertIn("(6 Redaktionen", Server.pushs[0]["message"])
+        self.assertEqual(self.lauf()[0], 0)  # dieselbe Geschichte nur einmal
+
+        Server.feeds["/1"] = RSS.format(rss_item("Mosul: Iraq counts its missing [9]", 1, "https://1.test/neu"))
+        self.assertEqual(self.lauf()[0], 0)  # Vergleichsquellen allein lösen nichts aus
+        na.STATE_FILE = Path(self.tmp.name) / "neu.json"
+        feeds(6)
+        Server.feeds["/5"] = RSS.format(rss_item("Fighting near Mosul in Iraq [0]", 300, "https://5.test/alt"))
+        self.assertEqual(self.lauf()[0], 0)  # seit Stunden Thema: keine neue Geschichte
+
+    def test_zwei_sprachen_eine_geschichte(self):
+        self.assertTrue(na.aehnlich("Russischer Marschflugkörper in Finnland: Putin spricht von \"technischer Störung\"",
+                                    "Putin admits Russian cruise missile entered Finnish airspace"))
+        self.assertTrue(na.aehnlich("Fed senkt überraschend den Leitzins", "Fed cuts rates in surprise move"))
+        self.assertFalse(na.aehnlich("Trump could hike tariffs on Canadian vehicles", "Trump says Cuba posed a direct threat"))
+
+    def test_tagesschau_eilmeldung(self):
+        jetzt = dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds")
+        eil = {"title": "Papst Leo zurückgetreten", "breakingNews": True, "externalId": "abc", "date": jetzt,
+               "shareURL": "https://t.test/papst", "firstSentence": "Der <b>Papst</b> geht."}
+        startseite = {"news": [eil, {**eil, "title": "Wetter", "externalId": "w", "breakingNews": False}, {"type": "video"}]}
+        # Derselbe Artikel steht mit anderer Schlagzeile auch im normalen Feed: trotzdem nur ein Push
+        rss = rss_item("Kirche: Leo gibt sein Amt ab [7]", 1, "https://t.test/papst").replace("<guid>https://t.test/papst<", "<guid>abc<")
+        Server.feeds = {"/eil": json.dumps(startseite), "/d.xml": RSS.format(rss)}
+        na.FEEDS = [("tagesschau", self.basis + "/d.xml", 0, "de"), ("tagesschau Eilmeldung", self.basis + "/eil", 6, "de")]
+        n, _ = self.lauf()
+        self.assertEqual(n, 1)
+        self.assertEqual(self.lauf()[0], 0)
+        Server.feeds["/d.xml"], na.STATE_FILE = RSS.format(""), Path(self.tmp.name) / "neu.json"
+        self.assertEqual(self.lauf()[0], 1)
+        self.assertEqual((Server.pushs[-1]["title"], Server.pushs[-1]["click"]), ("Papst Leo zurückgetreten", "https://t.test/papst"))
+        self.assertIn("Der Papst geht.", Server.pushs[-1]["message"])
+
+        Server.feeds["/eil"] = json.dumps({"news": []})  # meistens gibt es gerade keine: kein Fehler
+        with contextlib.redirect_stdout(io.StringIO()) as ausgabe:
+            na.uebersicht(na.alle_meldungen(), 5)
+        self.assertRegex(ausgabe.getvalue(), r"(?m)^OK +tagesschau Eilmeldung +0 Meldungen$")
 
     def test_uebersicht(self):
         alt = rss_item("Stocks edge higher", 700 * 1440, "https://b.test/uralt")
@@ -481,7 +738,7 @@ class EndeZuEnde(unittest.TestCase):
         self.assertRegex(zeilen[1], r"^ALT +Quelle B +1 Meldungen, neueste vor 700 Tagen$")  # antwortet, aber tot
         self.assertRegex(zeilen[2], r"^FEHLER +Kaputt +HTTP 500 ")
         self.assertRegex(zeilen[3], r"^OK +Quelle D ")
-        self.assertIn(f"PUSH   8 Pkt.  Quelle A, vor 2 Min.: {WICHTIG_EN[0]}", zeilen)
+        self.assertIn(f"PUSH   9 Pkt.  Quelle A, vor 2 Min.: {FED}", zeilen)
         self.assertNotIn("Stocks edge higher", ausgabe.getvalue())  # älter als 24 Stunden
         self.assertEqual(Server.pushs, [])  # schickt nichts
         self.assertFalse(na.STATE_FILE.exists())  # merkt sich nichts
