@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 5
     env:
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      KI: ${{ secrets.ANTHROPIC_API_KEY != '' }}  # mit Schlüssel wählt eine KI aus und erklärt
+      PYTHONPATH: ki
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,12 +35,33 @@ jobs:
         if: env.NTFY_TOPIC == ''
         run: echo "::warning::Das Secret NTFY_TOPIC fehlt noch (Settings, Secrets and variables, Actions)."
 
+      - name: Python-Version nachsehen (der KI-Baustein muss dazu passen)
+        id: python
+        if: env.KI == 'true'
+        run: python3 -c 'import sys; print("version=%d.%d" % sys.version_info[:2])' >> "$GITHUB_OUTPUT"
+
+      - name: KI-Baustein laden (nur mit Schlüssel)
+        id: ki
+        if: env.KI == 'true'
+        continue-on-error: true  # klappt das nicht, gelten die festen Regeln
+        uses: actions/cache@v6
+        with:
+          path: ki
+          key: ki-python-${{ steps.python.outputs.version }}-anthropic-2.25.0
+
+      - name: KI-Baustein installieren (nur beim ersten Mal)
+        if: env.KI == 'true' && steps.ki.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: python3 -m pip install --quiet --target ki anthropic==2.25.0
+
       - name: Quellen und Schlagzeilen zeigen (falls angehakt oder das Thema fehlt)
         if: inputs.uebersicht || env.NTFY_TOPIC == ''
         run: python3 boersen_alarm.py --dry 400
 
       - name: Test-Nachricht schicken (falls angehakt)
         if: inputs.test && env.NTFY_TOPIC != ''
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python3 boersen_alarm.py --test
 
       - name: Gedächtnis laden (welche Meldungen schon da waren)
@@ -51,6 +74,8 @@ jobs:
       - name: Nachrichten prüfen
         id: pruefen
         if: env.NTFY_TOPIC != ''
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python3 boersen_alarm.py --once
 
       - name: Gedächtnis speichern

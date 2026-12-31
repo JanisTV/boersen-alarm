@@ -8,6 +8,7 @@ import os
 import re
 import tempfile
 import threading
+import types
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -605,8 +606,9 @@ class EndeZuEnde(unittest.TestCase):
         self.assertEqual(erster["title"], FED)
         self.assertEqual(erster["priority"], 4)
         self.assertEqual(erster["tags"], ["warning"])
-        self.assertTrue(erster["message"].startswith("Quelle A · vor 2 Min. · 9 Pkt. (test)"))
-        self.assertIn("Die Fed senkt.", erster["message"])
+        self.assertEqual(erster["message"], "Die Fed senkt.\n\nThema Zinsen: Höhere Zinsen belasten meist Aktien und Gold, "
+                         "niedrigere helfen ihnen.\n\nKönnte bewegen: Aktien (vor allem Tech), Gold, Dollar und Euro, Anleihen\n"
+                         "Quelle: Quelle A, vor 2 Min.")
 
         n, ausgabe = self.lauf()  # Rest kommt jetzt, die doppelte Fed-Meldung aus Quelle B nicht
         self.assertEqual(n, 2)
@@ -678,27 +680,129 @@ class EndeZuEnde(unittest.TestCase):
 
     def test_viele_redaktionen_ohne_stichwort(self):
         # Null Punkte für die Stichwörter, aber sechs Redaktionen melden dasselbe: Das ist wichtig
-        titel = {"BBC Welt": "Insurgents seize control of Iraqi city of Mosul", "Guardian": "Mosul falls to Isis as Iraqi soldiers flee",
-                 "Al Jazeera": "Iraq's second city Mosul in hands of fighters", "New York Times": "Sunni Militants Drive Iraqi Soldiers Out of Mosul",
-                 "NPR": "Militants overrun Mosul in northern Iraq", "Sky News": "Iraq: Militants take over Mosul"}
+        titel = {"BBC Welt": "Giant ship wedged across Egypt's Suez Canal", "Guardian": "Container ship runs aground in Suez Canal",
+                 "Al Jazeera": "Huge vessel stuck in Suez Canal after losing power", "New York Times": "Suez Canal Traffic Jam as Ship Turns Sideways",
+                 "NPR": "Stranded ship brings Suez Canal to a halt", "Sky News": "Suez Canal: Ship gets stuck"}
         haupt = [("BBC Welt", self.basis + "/bbc", 0, "en")]
         na.FEEDS, na.VERGLEICH = haupt, [(q, f"{self.basis}/{i}") for i, q in enumerate(titel) if i]
         def feeds(anzahl, alter=20):
-            Server.feeds = {("/bbc" if i == 0 else f"/{i}"): RSS.format(rss_item(t + " [0]", alter + i, f"https://{i}.test/mosul") if i < anzahl else "")
+            Server.feeds = {("/bbc" if i == 0 else f"/{i}"): RSS.format(rss_item(t + " [0]", alter + i, f"https://{i}.test/suez") if i < anzahl else "")
                             for i, t in enumerate(titel.values())}
         feeds(3)
         self.assertEqual(self.lauf()[0], 0)  # drei Redaktionen allein reichen nicht
         feeds(6)
         self.assertEqual(self.lauf()[0], 1)
-        self.assertIn("(6 Redaktionen", Server.pushs[0]["message"])
+        self.assertTrue(Server.pushs[0]["message"].endswith("6 Redaktionen berichten"))
         self.assertEqual(self.lauf()[0], 0)  # dieselbe Geschichte nur einmal
 
-        Server.feeds["/1"] = RSS.format(rss_item("Mosul: Iraq counts its missing [9]", 1, "https://1.test/neu"))
+        Server.feeds["/1"] = RSS.format(rss_item("Suez ship owner says sorry [9]", 1, "https://1.test/neu"))
         self.assertEqual(self.lauf()[0], 0)  # Vergleichsquellen allein lösen nichts aus
         na.STATE_FILE = Path(self.tmp.name) / "neu.json"
         feeds(6)
-        Server.feeds["/5"] = RSS.format(rss_item("Fighting near Mosul in Iraq [0]", 300, "https://5.test/alt"))
+        Server.feeds["/5"] = RSS.format(rss_item("Ship traffic in Suez Canal grows [0]", 300, "https://5.test/alt"))
         self.assertEqual(self.lauf()[0], 0)  # seit Stunden Thema: keine neue Geschichte
+
+    def ki_an(self, *antwort, fehler=None, stop="end_turn"):
+        """Stellvertreter für das Paket anthropic: merkt sich die Fragen und antwortet, was der Test vorgibt."""
+        fragen = []
+        def create(**kw):
+            fragen.append(kw)
+            if fehler:
+                raise fehler
+            bloecke = [types.SimpleNamespace(type="thinking", thinking=""),
+                       types.SimpleNamespace(type="text", text=json.dumps({"meldungen": list(antwort)}))]
+            return types.SimpleNamespace(stop_reason=stop, content=bloecke)
+        paket = types.SimpleNamespace(Anthropic=lambda **kw: types.SimpleNamespace(messages=types.SimpleNamespace(create=create)))
+        for stellvertreter in (mock.patch.dict("sys.modules", anthropic=paket), mock.patch.object(na, "KI_SCHLUESSEL", "geheim")):
+            stellvertreter.start()
+            self.addCleanup(stellvertreter.stop)
+        return fragen
+
+    @staticmethod
+    def ki_push(nr, einfluss="hoch", titel="US-Notenbank Fed senkt die Zinsen"):
+        return {"nr": nr, "titel": titel, "passiert": "Geld leihen wird billiger.", "bewegt": ["Aktien ↑", "Dollar ↓"], "einfluss": einfluss}
+
+    def test_ki_waehlt_aus_und_erklaert(self):
+        leer = {"titel": "", "passiert": "", "bewegt": []}
+        fragen = self.ki_an(self.ki_push(1), {"nr": 2, "einfluss": "gering", **leer}, {"nr": 3, "einfluss": "bekannt", **leer}, self.ki_push(99))
+        n, ausgabe = self.lauf()
+        self.assertEqual(n, 1)
+        push = Server.pushs[0]
+        self.assertEqual(push["title"], "US-Notenbank Fed senkt die Zinsen")
+        self.assertEqual(push["message"], "Geld leihen wird billiger.\n\nKönnte bewegen: Aktien ↑ · Dollar ↓\n"
+                         "Einfluss: hoch\nQuelle: Quelle A, vor 2 Min.")
+        self.assertEqual((push["click"], push["priority"]), ("https://a.test/fed", 4))
+        self.assertIn(f"PUSH KI, hoch · Quelle A: {FED}", ausgabe)
+        self.assertIn(" KI, gering · Quelle A: Trump announces new tariffs on Europe [8]", ausgabe)  # im Protokoll steht, warum etwas nicht kam
+        self.assertIn(" KI, ohne Urteil · Quelle D: EZB senkt den Leitzins [6]", ausgabe)
+        frage = fragen[0]["messages"][0]["content"]
+        self.assertIn(f"Letzte Pushs:\n(keine)\n\nNeue Schlagzeilen:\n1. [Quelle A] {FED} – Die Fed senkt.\n2. ", frage)
+        self.assertIn("New phone in more colors", frage)  # auch, was kaum Punkte hat
+        self.assertNotIn("Oil facilities hit", frage)     # aber nichts Altes
+
+        self.assertEqual(self.lauf()[0], 0)
+        self.assertEqual(len(fragen), 1)  # nichts Neues: keine Frage, keine Kosten
+        neu = rss_item("Oil spikes [0]", 1, "https://a.test/oel")
+        Server.feeds["/a.xml"] = Server.feeds["/a.xml"].replace("</channel>", neu + "</channel>")
+        self.lauf()
+        frage = fragen[1]["messages"][0]["content"]
+        self.assertIn(f"Letzte Pushs:\n- US-Notenbank Fed senkt die Zinsen ({FED})\n\n", frage)
+        self.assertTrue(frage.endswith("Neue Schlagzeilen:\n1. [Quelle A] Oil spikes [0]"))
+
+    def test_ki_faellt_aus(self):
+        kaputt = Exception("credit balance is too low")
+        kaputt.status_code = 402
+        self.ki_an(fehler=kaputt)
+        n, ausgabe = self.lauf()
+        self.assertEqual(n, 3)  # dann gelten die festen Regeln
+        self.assertIn("! KI antwortet nicht (Exception: credit balance is too low)", ausgabe)
+        self.assertEqual([p["title"] for p in Server.pushs[:2]], ["Börsen-Alarm: Die KI ist ausgefallen", FED])
+        Server.feeds["/b.xml"] = RSS.format(rss_item("Nvidia shares plunge [9]", 1, "https://b.test/nvidia"))
+        self.lauf()
+        self.assertEqual(sum("ausgefallen" in p["title"] for p in Server.pushs), 1)  # nur eine Warnung
+
+    def test_ki_antwortet_unvollstaendig(self):
+        self.ki_an(self.ki_push(1), stop="max_tokens")
+        self.assertEqual(self.lauf()[0], 3)
+        self.assertNotIn("ausgefallen", " ".join(p["title"] for p in Server.pushs))  # vorübergehend: keine Warnung
+
+    def test_ki_und_grossthemen(self):
+        """Zu einem laufenden Thema kommt Mittleres gebündelt, Wichtiges sofort."""
+        jetzt = dt.datetime.now().timestamp()
+        def lauf(einfluss):
+            na.STATE_FILE.write_text(json.dumps({"gesehen": {"x": jetzt}, "gepusht": [[jetzt - 900, "Fed eins"], [jetzt - 600, "Fed zwei"]]}))
+            self.ki_an(self.ki_push(1, einfluss))
+            return self.lauf()[0]
+        self.assertEqual([lauf("mittel"), lauf("hoch"), lauf("extrem")], [0, 1, 1])
+        self.assertEqual([p["priority"] for p in Server.pushs], [4, 5])
+
+    def test_ki_sieht_auch_was_nur_andere_melden(self):
+        na.FEEDS = []
+        na.VERGLEICH = [(q, f"{self.basis}/{i}") for i, q in enumerate(("Guardian", "NPR", "CBS"))]
+        Server.feeds = {f"/{i}": RSS.format(rss_item(t, 5, f"https://{i}.test/x")) for i, t in enumerate(
+            ("Volcano erupts in Iceland", "Iceland volcano grounds flights", "Flights halted as Iceland volcano erupts"))}
+        fragen = self.ki_an()
+        self.lauf()
+        self.assertEqual(fragen[0]["messages"][0]["content"].count("Iceland"), 1)  # eine Geschichte, eine Zeile
+        self.lauf()
+        self.assertEqual(len(fragen), 1)
+
+    def test_nur_was_die_boerse_bewegt(self):
+        """Ohne KI: echte Pushs vom 29. bis 31. Dezember 2026. Der Empfänger fand vieles davon unnötig."""
+        for titel in ("Pope Leo XIV gets a Chow Chow puppy named Max, breaking Vatican tradition", "Tour bus cliff crash kills 23 tourists in eastern Turkey",
+                      "Ukrainian pilot among four killed in plane crash near Nigerian airport", "Lawine verschüttet Dorf in Kaschmir - mindestens 28 Tote",
+                      "Leverkusen: Ermittlungen gegen 56-jährigen Hausbewohner wegen Explosion in Leverkusen eingeleitet"):
+            self.assertIsNone(na.wirkung(titel), titel)
+        for titel, thema in (("Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show", "Zinsen"),
+                             ("Minutes of the Federal Open Market Committee, December 8-9, 2026", "Zinsen"),
+                             ("Asian Stocks Fall, Oil Gains as Trump Weighs Iran Strikes", "Öl und Gas"),
+                             ("Trump kündigt neue Strafzölle auf Autos an", "Zölle und Handel"), ("Russland greift Polen an", "Krieg und Krisen"),
+                             ("Nvidia shares plunge after chip delay", "Großkonzerne"), ("Silicon Valley Bank collapses", "Banken und Schulden"),
+                             ("DAX bricht um 10 Prozent ein", "Börse"), ("WHO declares coronavirus a pandemic", "Störung der Wirtschaft")):
+            self.assertEqual((na.wirkung(titel) or [None])[0], thema, titel)
+        Server.feeds = {p: RSS.format("") for p in Server.feeds}
+        Server.feeds["/a.xml"] = RSS.format(rss_item("Tour bus cliff crash kills 23 tourists [15]", 1, "https://a.test/bus"))
+        self.assertEqual(self.lauf()[0], 0)  # viele Punkte allein reichen nicht
 
     def test_zwei_sprachen_eine_geschichte(self):
         self.assertTrue(na.aehnlich("Russischer Marschflugkörper in Finnland: Putin spricht von \"technischer Störung\"",
@@ -708,11 +812,11 @@ class EndeZuEnde(unittest.TestCase):
 
     def test_tagesschau_eilmeldung(self):
         jetzt = dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds")
-        eil = {"title": "Papst Leo zurückgetreten", "breakingNews": True, "externalId": "abc", "date": jetzt,
-               "shareURL": "https://t.test/papst", "firstSentence": "Der <b>Papst</b> geht."}
+        eil = {"title": "Kanzler Merz zurückgetreten", "breakingNews": True, "externalId": "abc", "date": jetzt,
+               "shareURL": "https://t.test/merz", "firstSentence": "Der <b>Kanzler</b> geht."}
         startseite = {"news": [eil, {**eil, "title": "Wetter", "externalId": "w", "breakingNews": False}, {"type": "video"}]}
         # Derselbe Artikel steht mit anderer Schlagzeile auch im normalen Feed: trotzdem nur ein Push
-        rss = rss_item("Kirche: Leo gibt sein Amt ab [7]", 1, "https://t.test/papst").replace("<guid>https://t.test/papst<", "<guid>abc<")
+        rss = rss_item("Regierung: Kanzler Merz tritt zurück [7]", 1, "https://t.test/merz").replace("<guid>https://t.test/merz<", "<guid>abc<")
         Server.feeds = {"/eil": json.dumps(startseite), "/d.xml": RSS.format(rss)}
         na.FEEDS = [("tagesschau", self.basis + "/d.xml", 0, "de"), ("tagesschau Eilmeldung", self.basis + "/eil", 6, "de")]
         n, _ = self.lauf()
@@ -720,8 +824,8 @@ class EndeZuEnde(unittest.TestCase):
         self.assertEqual(self.lauf()[0], 0)
         Server.feeds["/d.xml"], na.STATE_FILE = RSS.format(""), Path(self.tmp.name) / "neu.json"
         self.assertEqual(self.lauf()[0], 1)
-        self.assertEqual((Server.pushs[-1]["title"], Server.pushs[-1]["click"]), ("Papst Leo zurückgetreten", "https://t.test/papst"))
-        self.assertIn("Der Papst geht.", Server.pushs[-1]["message"])
+        self.assertEqual((Server.pushs[-1]["title"], Server.pushs[-1]["click"]), ("Kanzler Merz zurückgetreten", "https://t.test/merz"))
+        self.assertIn("Der Kanzler geht.", Server.pushs[-1]["message"])
 
         Server.feeds["/eil"] = json.dumps({"news": []})  # meistens gibt es gerade keine: kein Fehler
         with contextlib.redirect_stdout(io.StringIO()) as ausgabe:
@@ -749,6 +853,15 @@ class EndeZuEnde(unittest.TestCase):
         self.assertEqual(nachricht["topic"], "test-thema")
         self.assertEqual(nachricht["title"], "✅ Börsen-Alarm ist verbunden")
         self.assertNotIn("click", nachricht)
+        self.assertIn("ohne KI", nachricht["message"])
+        self.assertIn("nur ein Beispiel", nachricht["message"])
+        self.ki_an(self.ki_push(1))
+        na.start_push()
+        self.assertTrue(Server.pushs[1]["message"].startswith("Die KI ist an. "))
+        self.assertIn("US-Notenbank Fed senkt die Zinsen\n\nGeld leihen wird billiger.", Server.pushs[1]["message"])
+        self.ki_an(fehler=Exception("invalid x-api-key"))
+        na.start_push()
+        self.assertIn("Die KI antwortet nicht, es gelten die festen Regeln. Fehler: invalid x-api-key", Server.pushs[2]["message"])
 
 
 if __name__ == "__main__":

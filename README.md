@@ -1,24 +1,64 @@
 # 📈🔔 Börsen-Alarm
 
-Schickt dir eine Push-Nachricht aufs Handy, sobald eine **marktbewegende Nachricht**
-erscheint: Zinsentscheide, Inflationsdaten, Zölle, Kriege, Kursstürze, Pleiten.
+Schickt dir eine Push-Nachricht aufs Handy, sobald etwas passiert, das **die Börse bewegen kann**:
+Zinsentscheide, Zölle, Kriege, Ölpreis-Sprünge, Kursstürze, Pleiten. In jeder Meldung steht kurz,
+worum es geht und was es beeinflussen könnte. Tippen öffnet den Artikel.
 
-**So funktioniert's:** Das Skript liest auf GitHub alle 5 Minuten (auf dem eigenen Computer alle 2) kostenlose
-Nachrichten-Feeds, gibt jeder Meldung Punkte und schickt alles ab 6 Punkten über die App **ntfy**
-aufs Handy. Tippen auf den Push öffnet den Artikel. Keine API-Keys, kein Konto, kostenlos.
+Das Skript liest auf GitHub alle 5 Minuten (auf dem eigenen Computer alle 2) kostenlose
+Nachrichten-Feeds und schickt das Wichtige über die App **ntfy**. Es kann auf zwei Arten auswählen:
 
-Punkte gibt es auf drei Wegen:
+| | Feste Regeln | Mit KI |
+|---|---|---|
+| Auswahl | Stichwörter und Punkte | Claude liest jede neue Schlagzeile und stuft sie ein |
+| Text | Schlagzeile und Kurztext der Quelle (oft Englisch), dazu ein fester Satz zum Thema | auf Deutsch erklärt: was passiert ist und was es bewegen könnte |
+| Kosten | keine | etwa 1,50 $ im Monat |
+
+Im Test mit 32 echten Meldungen aus zwei Tagen blieben mit den festen Regeln 11 übrig, mit der KI 4.
+
+So sieht eine Meldung mit KI aus:
+
+> ⚠️ **Fed-Protokoll: Weitere Zinserhöhungen möglich**
+> Die US-Notenbank Fed hat das Protokoll ihrer Dezember-Sitzung veröffentlicht. Darin sehen mehrere
+> Mitglieder weitere Zinserhöhungen kommen, einige wären auch für größere Schritte offen.
+>
+> Könnte bewegen: US-Dollar ↑ · Aktien, besonders Wachstumswerte ↓ · Anleihenkurse ↓
+> Einfluss: hoch
+> Quelle: Fed, vor 3 Min.
+
+## Feste Regeln
+
+Ein Push kommt, wenn die Schlagzeile zu einem **Börsenthema** passt (Zinsen, Öl und Gas, Zölle,
+Konjunktur, Banken, Krieg und Krisen, Großkonzerne …) **und** mindestens 6 Punkte hat. Punkte gibt es für
 - **Stichwörter** in Schlagzeilen von Fed, EZB, MarketWatch, CNBC, WSJ, BBC und tagesschau
 - **Eilmeldungen**, die SZ, SPIEGEL und tagesschau von Hand auswählen (5 oder 6 Punkte extra)
 - **Viele Redaktionen auf einmal:** Berichten mindestens 3 von gut 15 Redaktionen binnen 3 Stunden über
   dasselbe Neue, zählt jede einen Punkt. So fällt auch auf, was kein Stichwort trifft.
 
 > *„Fed cuts interest rates by a quarter point"* → fed 2 + cuts interest rates 4 +
-> interest rate 2 + Muster „Zentralbank ändert Zins" 3 = **11 Punkte → Push**
+> interest rate 2 + Muster „Zentralbank ändert Zins" 3 = **11 Punkte, Thema Zinsen → Push**
 
 🚨 ab 12 Punkten (dringend) · ⚠️ ab 8 · 📰 ab 6. Dieselbe Story aus mehreren Quellen
 kommt nur einmal, und nie mehr als 3 Pushs auf einmal. Läuft ein Großthema länger, kommen zwei
 Pushs sofort und weitere in wachsenden Abständen (nach 1, 2, 3 … Stunden).
+
+## Mit KI
+
+Sobald in den GitHub-Secrets ein Schlüssel namens `ANTHROPIC_API_KEY` liegt, wählt Claude aus und erklärt:
+
+1. In der [Claude Console](https://platform.claude.com) anmelden. Guthaben gibt es auf zwei Wegen:
+   Das Max-Abo enthält jeden Monat welches ([so holst du es ab](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)).
+   Sonst unter [Billing](https://platform.claude.com/spending/billing) mindestens 5 $ kaufen und
+   *Auto-reload* ausgeschaltet lassen, dann kann es nie mehr kosten.
+2. Unter [API keys](https://platform.claude.com/keys/api-keys) einen Schlüssel erstellen und kopieren.
+3. Im Repository unter **Settings → Secrets and variables → Actions → New repository secret** speichern:
+   Name `ANTHROPIC_API_KEY`, Wert = der Schlüssel. Nie in den Code oder in einen Chat schreiben.
+4. **Actions → Börsen-Alarm → Run workflow** mit Häkchen bei *Test-Nachricht* starten. Auf dem Handy steht
+   dann, ob die KI läuft.
+
+Antwortet die KI nicht, gelten automatisch die festen Regeln. Ist das Guthaben leer oder der Schlüssel
+ungültig, kommt dazu eine Nachricht aufs Handy. An Claude gehen nur Schlagzeilen und Kurztexte.
+Welche Meldung wie eingestuft wurde, steht im Protokoll jedes Laufs. Zurück zu den festen Regeln: das
+Secret löschen.
 
 ## Auf dem eigenen Computer
 
@@ -65,8 +105,11 @@ Gut zu wissen:
 
 | Einstellung | Bedeutung |
 |---|---|
+| `KI_ANWEISUNG` | mit KI: was wichtig ist und wie erklärt wird, in normalem Deutsch |
+| `KI_MODELL` | mit KI: welches Claude-Modell antwortet |
 | `SCHWELLE = 6` | höher = seltener, aber wichtiger |
-| `FEEDS` | Quellen mit Bonuspunkten (Meldungen der Fed zur Geldpolitik pushen immer) |
+| `WIRKUNG` | Börsenthemen mit den Texten „Könnte bewegen“, ohne passendes Thema kommt kein Push |
+| `FEEDS` | Quellen mit Bonuspunkten (Meldungen der Fed zur Geldpolitik kommen fast immer durch) |
 | `VERGLEICH` | weitere Redaktionen, die nur zum Vergleich mitlesen |
 | `STICHWORTE` | Wörter und Punkte, getrennt für englische und deutsche Quellen |
 | `NAMEN` | Börsen und Konzerne, davon zählt nur der höchste Wert |
@@ -80,8 +123,9 @@ prüft das Skript ohne Internet.
 
 ## Grenzen
 
-- Feste Regeln statt KI: Der Alarm übersieht manches und meldet manchmal Unwichtiges. In einem Test mit
-  echten Schlagzeilen zu 50 Großereignissen von 2008 bis 2016 trafen die Stichwörter allein auf Anhieb nur 14.
-  Deshalb zählen auch Eilmeldungen und die Zahl der Redaktionen.
+- Auch mit KI geht mal etwas daneben: Sie kennt nur Schlagzeile und Kurztext, nicht den ganzen Artikel. In einem
+  Test mit 80 erfundenen Schlagzeilen lag sie immer richtig, im Alltag wird das nicht so bleiben.
+- Feste Regeln übersehen mehr: Bei 50 Großereignissen von 2008 bis 2016 trafen Stichwörter allein auf Anhieb nur 14.
+- „Könnte bewegen“ ist eine Einschätzung, keine Vorhersage.
 - RSS-Feeds sind schnell, aber kein Profi-Terminal: je nach Quelle einige Minuten Verzögerung.
 - Keine Anlageberatung. Eine Schlagzeile ist ein Hinweis, kein Handelssignal.
